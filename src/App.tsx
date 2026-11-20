@@ -21,7 +21,7 @@ import { ShareModal } from './components/ShareModal';
 import { ReviewsSection } from './components/ReviewsSection';
 import { RulesSection } from './components/RulesSection';
 import { FAQSection } from './components/FAQSection';
-import { SocialMediaSection, YouTubeIcon, TelegramIcon, YOUTUBE_MAIN_URL, YOUTUBE_BACKUP_URL, YOUTUBE_URL, TELEGRAM_URL } from './components/SocialMediaSection';
+import { SocialMediaSection, YouTubeIcon, TelegramIcon, FacebookIcon, YOUTUBE_MAIN_URL, YOUTUBE_BACKUP_URL, YOUTUBE_URL, TELEGRAM_URL, FACEBOOK_PAGE_URL } from './components/SocialMediaSection';
 import { AdminModal } from './components/AdminModal';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import { FloatingDiamondTopUp } from './components/FloatingDiamondTopUp';
@@ -53,6 +53,9 @@ export default function App() {
         }
         if (!saved.youtubeBackupChannelUrl || !saved.youtubeBackupChannelUrl.includes('lC2DNWd6Iy8upP61')) {
           saved.youtubeBackupChannelUrl = initialSiteSettings.youtubeBackupChannelUrl;
+        }
+        if (!saved.facebookPageUrl) {
+          saved.facebookPageUrl = initialSiteSettings.facebookPageUrl;
         }
         // Ensure latest Nagad number 01722782496 is applied
         if (!saved.nagad || saved.nagad === '01869910404') {
@@ -1145,11 +1148,12 @@ export default function App() {
           onShowToast={showToast}
         />
 
-        {/* Our Social Media Section with Both YouTube Channels */}
+        {/* Our Social Media Section with YouTube Channels, Telegram & Facebook Page */}
         <SocialMediaSection 
           mainChannelUrl={settings.youtubeChannelUrl || YOUTUBE_MAIN_URL}
           backupChannelUrl={settings.youtubeBackupChannelUrl || YOUTUBE_BACKUP_URL}
           telegramUrl={TELEGRAM_URL}
+          facebookPageUrl={settings.facebookPageUrl || FACEBOOK_PAGE_URL}
         />
       </main>
 
@@ -1214,6 +1218,19 @@ export default function App() {
               <TelegramIcon className="w-4 h-4" />
             </div>
             <span className="text-xs font-semibold">Telegram</span>
+          </a>
+
+          <a
+            href={settings.facebookPageUrl || FACEBOOK_PAGE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="ZERO POINT FF Facebook পেজ"
+            className="glass-button group flex items-center gap-2 px-3.5 py-2 rounded-xl text-zinc-300 hover:text-white hover:border-[#1877F2]/50 cursor-pointer"
+          >
+            <div className="text-[#1877F2] group-hover:scale-110 transition-transform">
+              <FacebookIcon className="w-4 h-4" />
+            </div>
+            <span className="text-xs font-semibold">Facebook Page</span>
           </a>
         </div>
 

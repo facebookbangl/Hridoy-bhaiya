@@ -113,12 +113,12 @@ export const AccountCard: React.FC<AccountCardProps> = React.memo(({
     <div 
       ref={cardRef}
       style={flyInStyle}
-      className={`account-card-container glass-panel rounded-2xl overflow-hidden flex flex-col justify-between transition-all duration-300 relative group ${
+      className={`account-card-container glass-panel rounded-2xl overflow-hidden flex flex-col justify-between transition-[border-color,box-shadow,opacity] duration-300 relative group ${
         isSold 
           ? 'opacity-85 border-zinc-800' 
           : isPending
           ? 'border-amber-500/40 hover:border-amber-500/70 hover:shadow-[0_12px_32px_rgba(245,158,11,0.2)]'
-          : 'hover:border-[#ff2a85]/60 hover:shadow-[0_12px_32px_rgba(255,42,133,0.22)] hover:-translate-y-1'
+          : 'hover:border-[#ff2a85]/60 hover:shadow-[0_12px_32px_rgba(255,42,133,0.22)]'
       }`}>
       {/* Media / Thumbnail Area (16:9 Aspect Ratio) with Lazy & Optimized Player */}
       {hasVideo && !isSold && !isPending ? (
@@ -250,37 +250,46 @@ export const AccountCard: React.FC<AccountCardProps> = React.memo(({
         </div>
 
         {/* Card Footer with Price, Share, Details, and Buy Button */}
-        <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2 mt-auto">
-          <div className="text-xl sm:text-2xl font-black text-white flex items-baseline gap-1 tabular-nums drop-shadow-sm">
+        <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 mt-auto">
+          <div className="text-xl sm:text-2xl font-black text-white flex items-baseline gap-1 tabular-nums drop-shadow-sm shrink-0 whitespace-nowrap">
             <span>{account.price.toLocaleString('bn-BD')}</span>
             <span className="text-sm font-bold text-[#ff2a85]">৳</span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
             <button
               type="button"
-              onClick={() => onShare(account)}
-              className="glass-button p-2 sm:px-2.5 sm:py-2 text-xs font-semibold rounded-xl text-white/80 hover:text-[#ff2a85] cursor-pointer flex items-center gap-1 active:scale-95"
+              onClick={(e) => {
+                e.stopPropagation();
+                onShare(account);
+              }}
+              className="bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 hover:border-[#ff2a85]/50 p-2 sm:px-2.5 sm:py-2 text-xs font-semibold rounded-xl text-white/85 hover:text-[#ff2a85] cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap select-none touch-manipulation transition-[background-color,border-color,color,transform] duration-150 active:scale-95"
               title="শেয়ার করুন"
               aria-label="শেয়ার করুন"
             >
-              <Share2 className="w-3.5 h-3.5" />
+              <Share2 className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">শেয়ার</span>
             </button>
 
             <button
               type="button"
-              onClick={() => onViewDetails(account)}
-              className="glass-button px-2.5 py-2 text-xs font-semibold rounded-xl text-white/85 hover:text-white cursor-pointer active:scale-95"
+              onClick={(e) => {
+                e.stopPropagation();
+                onViewDetails(account);
+              }}
+              className="bg-white/[0.08] hover:bg-white/[0.15] border border-white/20 hover:border-white/35 px-2.5 py-2 text-xs font-semibold rounded-xl text-white/90 hover:text-white cursor-pointer shrink-0 whitespace-nowrap select-none touch-manipulation transition-[background-color,border-color,color,transform] duration-150 active:scale-95"
             >
               বিস্তারিত
             </button>
 
             <button
               type="button"
-              onClick={() => onBuy(account)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onBuy(account);
+              }}
               disabled={isSold || isPending}
-              className={`px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-xl shrink-0 whitespace-nowrap select-none touch-manipulation transition-[background-color,border-color,opacity,transform] duration-150 cursor-pointer flex items-center gap-1.5 ${
                 isSold
                   ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed border border-zinc-700'
                   : isPending

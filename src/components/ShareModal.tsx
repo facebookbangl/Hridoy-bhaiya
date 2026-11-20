@@ -27,8 +27,26 @@ export const ShareModal: React.FC<ShareModalProps> = ({
 💰 মূল্য: ${account.price} ৳ (Send Money)
 ১০০% ট্রাস্টেড ও নিরাপদ ডেলিভারি। এখনই দেখুন:`;
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(shareUrl);
+  const handleCopyLink = async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        throw new Error('Clipboard API unavailable');
+      }
+    } catch {
+      try {
+        const el = document.createElement('textarea');
+        el.value = shareUrl;
+        el.setAttribute('readonly', '');
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      } catch {}
+    }
     setCopied(true);
     onShowToast('পোস্ট লিংক কপি করা হয়েছে!');
     setTimeout(() => setCopied(false), 2500);

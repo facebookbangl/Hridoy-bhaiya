@@ -146,6 +146,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [youtubeChannelUrl, setYoutubeChannelUrl] = useState<string>(settings.youtubeChannelUrl || 'https://youtube.com/@freefireidbuyandsellbangladesh?si=kdpGdfjCvR3IWODk');
   const [youtubeBackupChannelUrl, setYoutubeBackupChannelUrl] = useState<string>(settings.youtubeBackupChannelUrl || 'https://youtube.com/@zeropoint_backup?si=lC2DNWd6Iy8upP61');
   const [youtubeDiscountAmount, setYoutubeDiscountAmount] = useState<number>(settings.youtubeDiscountAmount || 100);
+  const [facebookPageUrl, setFacebookPageUrl] = useState<string>(settings.facebookPageUrl || 'https://www.facebook.com/hridoyadvice');
 
   // Free Fire Diamond Top-Up Feature State
   const [diamondTopUpEnabled, setDiamondTopUpEnabled] = useState<boolean>(settings.diamondTopUpEnabled ?? false);
@@ -439,6 +440,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
       youtubeChannelUrl: youtubeChannelUrl.trim(),
       youtubeBackupChannelUrl: youtubeBackupChannelUrl.trim(),
       youtubeDiscountAmount: Number(youtubeDiscountAmount) || 100,
+      facebookPageUrl: facebookPageUrl.trim() || 'https://www.facebook.com/hridoyadvice',
       diamondTopUpEnabled,
       metaPixelId: metaPixelId.trim(),
     };
@@ -1876,7 +1878,20 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       />
                     </div>
 
-                    <div className="sm:col-span-2">
+                    <div>
+                      <label className="block text-xs text-[#d8b4d8] mb-1 font-medium">
+                        অফিসিয়াল Facebook পেজ লিংক:
+                      </label>
+                      <input
+                        type="url"
+                        value={facebookPageUrl}
+                        onChange={(e) => setFacebookPageUrl(e.target.value)}
+                        placeholder="https://www.facebook.com/hridoyadvice"
+                        className="w-full px-3.5 py-2.5 rounded-lg bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-blue-400 font-mono text-xs"
+                      />
+                    </div>
+
+                    <div>
                       <label className="block text-xs text-[#d8b4d8] mb-1 font-medium">
                         ডিসকাউন্ট পরিমাণ (টাকা):
                       </label>

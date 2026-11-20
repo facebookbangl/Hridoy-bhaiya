@@ -139,19 +139,19 @@
 }
 
 .glass-button {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.22), 0 4px 14px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
 }
 
-.glass-button:hover {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.32);
-  transform: translate3d(0, -1px, 0);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.35), 0 6px 20px rgba(0, 0, 0, 0.45);
+@media (hover: hover) and (pointer: fine) {
+  .glass-button:hover {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.32);
+    transform: translate3d(0, -1px, 0);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.35), 0 6px 20px rgba(0, 0, 0, 0.45);
+  }
 }
 
 /* Safe card container */
@@ -186,26 +186,25 @@
   background: rgba(255, 42, 133, 0.8);
 }
 
-/* Hardware-Accelerated Subtle Pulse animation for primary CTA / Buy Now buttons */
+/* Hardware-Accelerated Subtle Pulse animation for primary CTA / Buy Now buttons (shadow-only to avoid subpixel layout/scale glitch) */
 @keyframes subtlePulse {
   0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-    box-shadow: 0 4px 16px rgba(255, 42, 133, 0.4);
+    box-shadow: 0 4px 16px rgba(255, 42, 133, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.28);
   }
   50% {
-    transform: translate3d(0, 0, 0) scale(1.03);
-    box-shadow: 0 4px 22px rgba(255, 42, 133, 0.75), 0 0 12px rgba(255, 42, 133, 0.45);
+    box-shadow: 0 4px 22px rgba(255, 42, 133, 0.78), 0 0 12px rgba(255, 42, 133, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.32);
   }
 }
 
 .animate-pulse-subtle {
-  animation: subtlePulse 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: subtlePulse 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
-.animate-pulse-subtle:hover {
-  animation: none;
-  transform: translate3d(0, 0, 0) scale(1.04);
-  box-shadow: 0 6px 24px rgba(255, 42, 133, 0.8), 0 0 14px rgba(255, 42, 133, 0.5);
+@media (hover: hover) and (pointer: fine) {
+  .animate-pulse-subtle:hover {
+    animation: none;
+    box-shadow: 0 6px 24px rgba(255, 42, 133, 0.8), 0 0 14px rgba(255, 42, 133, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  }
 }
 
 /* Accessibility: Reduce animations if user has reduced-motion preference */

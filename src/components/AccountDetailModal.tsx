@@ -337,19 +337,21 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
 
           {/* Action Footer with Share & Buy */}
           <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <button
+                type="button"
                 onClick={() => onShare(account)}
-                className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5 border border-white/10 active:scale-95"
+                className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs sm:text-sm font-semibold transition-[background-color,transform] duration-150 cursor-pointer flex items-center gap-1.5 border border-white/10 active:scale-95 whitespace-nowrap shrink-0 select-none touch-manipulation"
                 title="বন্ধুদের সাথে শেয়ার করুন"
               >
-                <Share2 className="w-4 h-4 text-[#ff2a85]" />
+                <Share2 className="w-4 h-4 text-[#ff2a85] shrink-0" />
                 <span>শেয়ার করুন</span>
               </button>
 
               <button
+                type="button"
                 onClick={onClose}
-                className="px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                className="px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 text-xs sm:text-sm font-medium transition-[background-color,transform] duration-150 cursor-pointer active:scale-95 whitespace-nowrap shrink-0 select-none touch-manipulation"
               >
                 বন্ধ করুন
               </button>
@@ -361,29 +363,30 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
                   href={directWaUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3.5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer border border-emerald-400/30"
+                  className="px-3.5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-[background-color,transform] duration-150 cursor-pointer border border-emerald-400/30 whitespace-nowrap shrink-0 select-none touch-manipulation"
                   title="হোয়াটসঅ্যাপে সরাসরি কথা বলুন ও ডিল করুন"
                 >
-                  <MessageCircle className="w-4 h-4 text-emerald-100" />
+                  <MessageCircle className="w-4 h-4 text-emerald-100 shrink-0" />
                   <span>WhatsApp ডিল</span>
                 </a>
               )}
 
               <button
+                type="button"
                 onClick={() => {
                   onClose();
                   onBuy(account);
                 }}
                 disabled={isSold || isPending}
-                className={`flex-1 sm:flex-initial min-w-[170px] py-3 px-5 rounded-xl font-bold text-white transition-all cursor-pointer flex items-center justify-center gap-2 ${
+                className={`flex-1 sm:flex-initial min-w-[160px] py-3 px-5 rounded-xl font-bold text-white transition-[background-color,opacity,transform] duration-150 cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap select-none touch-manipulation ${
                   isSold
                     ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed border border-zinc-700'
                     : isPending
                     ? 'bg-amber-900/60 text-amber-200 cursor-not-allowed border border-amber-500/40'
-                    : 'bg-[#ff2a85] hover:bg-[#e01972] shadow-[0_4px_20px_rgba(255,42,133,0.4)] active:scale-98 animate-pulse-subtle'
+                    : 'bg-[#ff2a85] hover:bg-[#e01972] shadow-[0_4px_20px_rgba(255,42,133,0.4)] active:scale-95 animate-pulse-subtle'
                 }`}
               >
-                <ShoppingBag className="w-4 h-4" />
+                <ShoppingBag className="w-4 h-4 shrink-0" />
                 <span>
                   {isSold
                     ? 'ইতিমধ্যে বিক্রি হয়ে গেছে'

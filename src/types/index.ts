@@ -72,6 +72,7 @@ export interface SiteSettings {
   youtubeChannelUrl?: string;
   youtubeBackupChannelUrl?: string;
   youtubeDiscountAmount?: number;
+  facebookPageUrl?: string;
   // Free Fire Diamond Top-Up Feature Flag
   diamondTopUpEnabled?: boolean;
   // Meta Pixel & Facebook Ads

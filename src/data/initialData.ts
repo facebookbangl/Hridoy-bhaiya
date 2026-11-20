@@ -38,6 +38,7 @@ export const initialSiteSettings: SiteSettings = {
   youtubeChannelUrl: "https://youtube.com/@freefireidbuyandsellbangladesh?si=kdpGdfjCvR3IWODk",
   youtubeBackupChannelUrl: "https://youtube.com/@zeropoint_backup?si=lC2DNWd6Iy8upP61",
   youtubeDiscountAmount: 100,
+  facebookPageUrl: "https://www.facebook.com/hridoyadvice",
   diamondTopUpEnabled: false
 };
 
