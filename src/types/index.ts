@@ -117,3 +117,25 @@ export interface Order {
   discountAmount?: number;
 }
 
+export interface AIKnowledgeBase {
+  buyingRules: string;
+  sellingRules: string;
+  valuationGuide: string;
+  paymentMethods: string;
+  contactInfo: string;
+  orderRules: string;
+  transferRules: string;
+  safetyInstructions: string;
+  additionalNotes: string;
+  updatedAt?: string;
+}
+
+export interface AIChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  timestamp: string;
+  isError?: boolean;
+  errorCode?: 'MISSING_API_KEY' | 'RATE_LIMIT_EXCEEDED' | 'API_ERROR';
+}
+

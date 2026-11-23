@@ -1,8 +1,11 @@
+import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import crypto from 'crypto';
+import { generateAssistantReply, sanitizeKnowledgeBase } from './lib/geminiAssistant';
+import { DEFAULT_AI_KNOWLEDGE_BASE } from './src/data/aiKnowledgeBase';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,6 +22,7 @@ app.use(express.json());
 const SETTINGS_FILE_PATH = path.join(__dirname, 'src', 'data', 'payment-settings.json');
 const CREDENTIALS_FILE_PATH = path.join(__dirname, 'src', 'data', '.admin-credentials.json');
 const TOPUP_PACKAGES_FILE_PATH = path.join(__dirname, 'src', 'data', 'topup-packages.json');
+const AI_KB_FILE_PATH = path.join(__dirname, 'src', 'data', 'ai-knowledge.json');
 
 const DEFAULT_PAYMENT_SETTINGS = {
   bkash: '01312452160',
@@ -152,6 +156,31 @@ function saveTopUpPackages(packages: any[]) {
     return true;
   } catch (err) {
     console.error('Error saving topup packages file:', err);
+    return false;
+  }
+}
+
+// Helper to read AI Knowledge Base from server file
+function getStoredAiKnowledgeBase() {
+  try {
+    if (fs.existsSync(AI_KB_FILE_PATH)) {
+      const data = fs.readFileSync(AI_KB_FILE_PATH, 'utf-8');
+      return { ...DEFAULT_AI_KNOWLEDGE_BASE, ...JSON.parse(data) };
+    }
+  } catch (err) {
+    console.error('Error reading AI knowledge base file:', err);
+  }
+  return DEFAULT_AI_KNOWLEDGE_BASE;
+}
+
+// Helper to write AI Knowledge Base to server file
+function saveAiKnowledgeBase(kb: any) {
+  try {
+    fs.mkdirSync(path.dirname(AI_KB_FILE_PATH), { recursive: true });
+    fs.writeFileSync(AI_KB_FILE_PATH, JSON.stringify(kb, null, 2), 'utf-8');
+    return true;
+  } catch (err) {
+    console.error('Error saving AI knowledge base file:', err);
     return false;
   }
 }
@@ -618,6 +647,87 @@ app.post('/api/admin/topup-packages', requireAdminAuth, (req: Request, res: Resp
     message: 'ডায়মন্ড টপ-আপ প্যাকেজের তথ্য সফলভাবে সংরক্ষিত হয়েছে!',
     packages
   });
+});
+
+// ---------------------------------------------------------------------------
+// ZERO POINT FF AI ASSISTANT APIS (Gemini Free Tier + Knowledge Base)
+// ---------------------------------------------------------------------------
+
+const aiChatRateBuckets = new Map<string, number[]>();
+
+function isAiChatRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const windowMs = 60_000;
+  const maxPerMinute = 20;
+  const timestamps = (aiChatRateBuckets.get(ip) || []).filter((t) => now - t < windowMs);
+  if (timestamps.length >= maxPerMinute) {
+    aiChatRateBuckets.set(ip, timestamps);
+    return true;
+  }
+  timestamps.push(now);
+  aiChatRateBuckets.set(ip, timestamps);
+  return false;
+}
+
+// Public API: Get AI Assistant Knowledge Base
+app.get('/api/ai-knowledge', (_req: Request, res: Response) => {
+  const knowledgeBase = getStoredAiKnowledgeBase();
+  return res.json({ success: true, knowledgeBase });
+});
+
+// Admin API: Update AI Assistant Knowledge Base (Authenticated)
+app.post('/api/admin/ai-knowledge', requireAdminAuth, (req: Request, res: Response) => {
+  const incoming = req.body?.knowledgeBase || req.body;
+  if (!incoming || typeof incoming !== 'object') {
+    return res.status(400).json({ success: false, error: 'সঠিক Knowledge Base তথ্য প্রদান করুন।' });
+  }
+
+  const sanitized = {
+    ...sanitizeKnowledgeBase(incoming),
+    updatedAt: new Date().toISOString()
+  };
+
+  const saved = saveAiKnowledgeBase(sanitized);
+  if (!saved) {
+    return res.status(500).json({ success: false, error: 'AI তথ্যভান্ডার সংরক্ষণ করতে ব্যর্থ হয়েছে।' });
+  }
+
+  return res.json({
+    success: true,
+    message: 'AI Assistant-এর তথ্যভান্ডার সফলভাবে আপডেট করা হয়েছে!',
+    knowledgeBase: sanitized
+  });
+});
+
+// Public API: ZERO POINT FF AI Assistant Chat Endpoint
+app.post('/api/ai-chat', async (req: Request, res: Response) => {
+  const ip = getClientIp(req);
+  if (isAiChatRateLimited(ip)) {
+    return res.status(429).json({
+      success: false,
+      code: 'RATE_LIMIT_EXCEEDED',
+      error: 'অনেকগুলো প্রশ্ন একসাথে পাঠানো হয়েছে। অনুগ্রহ করে ১ মিনিট পর আবার চেষ্টা করুন।'
+    });
+  }
+
+  const { message, history, knowledgeBase, siteContext } = req.body || {};
+  const serverKb = getStoredAiKnowledgeBase();
+  const mergedKb = knowledgeBase && typeof knowledgeBase === 'object' ? { ...serverKb, ...knowledgeBase } : serverKb;
+  const paymentSettings = getStoredPaymentSettings();
+  const mergedContext = {
+    ...(siteContext && typeof siteContext === 'object' ? siteContext : {}),
+    bkash: paymentSettings.bkash || siteContext?.bkash,
+    nagad: paymentSettings.nagad || siteContext?.nagad,
+  };
+
+  const result = await generateAssistantReply({
+    message,
+    history,
+    knowledgeBase: mergedKb,
+    siteContext: mergedContext
+  });
+
+  return res.status(result.status).json(result);
 });
 
 async function startServer() {

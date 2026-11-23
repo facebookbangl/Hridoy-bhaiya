@@ -357,17 +357,17 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               {!isSold && !isPending && (
                 <a
                   href={directWaUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3.5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-[background-color,transform] duration-150 cursor-pointer border border-emerald-400/30 whitespace-nowrap shrink-0 select-none touch-manipulation"
-                  title="হোয়াটসঅ্যাপে সরাসরি কথা বলুন ও ডিল করুন"
+                  className="flex-1 sm:flex-initial px-3.5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition-[background-color,transform] duration-150 cursor-pointer border border-emerald-400/30 whitespace-nowrap shrink-0 select-none touch-manipulation"
+                  title="অ্যাকাউন্ট কোড, দাম ও লিংকসহ হোয়াটসঅ্যাপে দ্রুত অর্ডার করুন"
                 >
                   <MessageCircle className="w-4 h-4 text-emerald-100 shrink-0" />
-                  <span>WhatsApp ডিল</span>
+                  <span>Quick Order via WhatsApp</span>
                 </a>
               )}
 

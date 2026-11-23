@@ -4,9 +4,10 @@ import {
   Trash2, ToggleLeft, ToggleRight, ShieldAlert, ShoppingBag, Check, 
   Upload, Image as ImageIcon, Video as VideoIcon, ArrowLeft, ArrowRight, 
   Star, RefreshCw, AlertCircle, Play, Eye, Smartphone, LogOut, KeyRound, ShieldCheck,
-  Sparkles, Gem, Ticket, Zap, Flame
+  Sparkles, Gem, Ticket, Zap, Flame, Bot
 } from 'lucide-react';
-import { Account, SiteSettings, Review, Order, TopUpPackage } from '../types';
+import { Account, SiteSettings, Review, Order, TopUpPackage, AIKnowledgeBase } from '../types';
+import { DEFAULT_AI_KNOWLEDGE_BASE } from '../data/aiKnowledgeBase';
 import { 
   processImageFile, 
   processVideoFile, 
@@ -38,6 +39,8 @@ interface AdminModalProps {
   topUpPackages?: TopUpPackage[];
   onUpdateTopUpPackages?: (packages: TopUpPackage[]) => void;
   onUpdateAccountStatus?: (id: string, status: 'available' | 'pending' | 'sold') => void;
+  aiKnowledgeBase?: AIKnowledgeBase;
+  onUpdateAiKnowledgeBase?: (kb: AIKnowledgeBase) => void;
 }
 
 export const AdminModal: React.FC<AdminModalProps> = ({
@@ -60,6 +63,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   topUpPackages = [],
   onUpdateTopUpPackages,
   onUpdateAccountStatus,
+  aiKnowledgeBase = DEFAULT_AI_KNOWLEDGE_BASE,
+  onUpdateAiKnowledgeBase,
 }) => {
   const [pinInput, setPinInput] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -68,9 +73,17 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   });
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'settings' | 'accounts' | 'orders' | 'reviews' | 'topup'>('accounts');
+  const [activeTab, setActiveTab] = useState<'settings' | 'accounts' | 'orders' | 'reviews' | 'topup' | 'ai_kb'>('accounts');
   const [adminPackages, setAdminPackages] = useState<TopUpPackage[]>(topUpPackages);
   const [isSavingPackages, setIsSavingPackages] = useState(false);
+  const [kbDraft, setKbDraft] = useState<AIKnowledgeBase>(aiKnowledgeBase || DEFAULT_AI_KNOWLEDGE_BASE);
+  const [isSavingKb, setIsSavingKb] = useState(false);
+
+  useEffect(() => {
+    if (aiKnowledgeBase) {
+      setKbDraft(aiKnowledgeBase);
+    }
+  }, [aiKnowledgeBase]);
 
   useEffect(() => {
     if (topUpPackages && topUpPackages.length > 0) {
@@ -862,6 +875,18 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               >
                 <Gem className="w-3.5 h-3.5 text-cyan-400" />
                 <span>টপ-আপ প্যাকেজ ({adminPackages.length})</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab('ai_kb')}
+                className={`flex-1 min-w-[120px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                  activeTab === 'ai_kb'
+                    ? 'bg-gradient-to-r from-[#ff2a85] to-purple-600 text-white shadow-md'
+                    : 'text-[#d8b4d8] hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <Bot className="w-3.5 h-3.5 text-pink-300" />
+                <span>AI তথ্যভান্ডার</span>
               </button>
             </div>
 
@@ -2404,6 +2429,119 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     ))}
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* TAB: AI ASSISTANT KNOWLEDGE BASE EDITOR */}
+            {activeTab === 'ai_kb' && (
+              <div className="space-y-5">
+                <div className="p-4 rounded-2xl bg-gradient-to-r from-[#ff2a85]/15 via-purple-950/30 to-black/50 border border-[#ff2a85]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <Bot className="w-5 h-5 text-[#ff2a85] shrink-0 mt-0.5" />
+                    <div>
+                      <h4 className="font-bold text-sm text-white">ZERO POINT FF AI Assistant তথ্যভান্ডার</h4>
+                      <p className="text-xs text-[#d8b4d8] mt-0.5">
+                        এখানে কোনো নিয়ম, পেমেন্ট তথ্য বা যোগাযোগের নির্দেশনা পরিবর্তন করলে AI Assistant সাথে সাথে নতুন তথ্য ব্যবহার করে উত্তর দেবে।
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setKbDraft(DEFAULT_AI_KNOWLEDGE_BASE);
+                      onShowToast('ডিফল্ট তথ্যভান্ডার লোড করা হয়েছে। সেভ বাটনে চাপুন।');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-zinc-200 cursor-pointer shrink-0 flex items-center gap-1.5 self-start sm:self-auto"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>ডিফল্ট রিসেট</span>
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    setIsSavingKb(true);
+                    const updated: AIKnowledgeBase = {
+                      ...kbDraft,
+                      updatedAt: new Date().toISOString(),
+                    };
+                    if (onUpdateAiKnowledgeBase) {
+                      onUpdateAiKnowledgeBase(updated);
+                    }
+                    try {
+                      if (adminToken) {
+                        const res = await fetch('/api/admin/ai-knowledge', {
+                          method: 'POST',
+                          headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${adminToken}`,
+                          },
+                          body: JSON.stringify({ knowledgeBase: updated }),
+                        });
+                        if (res.ok) {
+                          onShowToast('AI তথ্যভান্ডার সার্ভারে সফলভাবে সেভ হয়েছে!');
+                        } else {
+                          onShowToast('AI তথ্যভান্ডার লোকালি সেভ হয়েছে!');
+                        }
+                      } else {
+                        onShowToast('AI তথ্যভান্ডার সফলভাবে আপডেট হয়েছে!');
+                      }
+                    } catch {
+                      onShowToast('AI তথ্যভান্ডার সফলভাবে আপডেট হয়েছে!');
+                    } finally {
+                      setIsSavingKb(false);
+                    }
+                  }}
+                  className="space-y-4"
+                >
+                  {[
+                    { key: 'buyingRules', label: '১. অ্যাকাউন্ট কেনার নিয়ম:', rows: 5 },
+                    { key: 'sellingRules', label: '২. অ্যাকাউন্ট বিক্রির নিয়ম:', rows: 6 },
+                    { key: 'valuationGuide', label: '৩. অ্যাকাউন্টের দাম ও মূল্যায়নের ধারণা:', rows: 3 },
+                    { key: 'paymentMethods', label: '৪. পেমেন্ট পদ্ধতি:', rows: 4 },
+                    { key: 'contactInfo', label: '৫. যোগাযোগের নম্বর ও মাধ্যম:', rows: 4 },
+                    { key: 'orderRules', label: '৬. অর্ডার করার নিয়ম:', rows: 4 },
+                    { key: 'transferRules', label: '৭. অ্যাকাউন্ট হস্তান্তরের নিয়ম:', rows: 3 },
+                    { key: 'safetyInstructions', label: '৮. নিরাপত্তা ও সতর্কতা নির্দেশনা:', rows: 4 },
+                    { key: 'additionalNotes', label: '৯. অন্যান্য গুরুত্বপূর্ণ নির্দেশনা:', rows: 3 },
+                  ].map((field) => (
+                    <div key={field.key}>
+                      <label className="block text-xs text-[#d8b4d8] mb-1.5 font-semibold">
+                        {field.label}
+                      </label>
+                      <textarea
+                        rows={field.rows}
+                        value={(kbDraft as any)[field.key] || ''}
+                        onChange={(e) =>
+                          setKbDraft((prev) => ({
+                            ...prev,
+                            [field.key]: e.target.value,
+                          }))
+                        }
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/10 focus:border-[#ff2a85] text-white text-xs sm:text-sm focus:outline-none leading-relaxed"
+                      />
+                    </div>
+                  ))}
+
+                  <button
+                    type="submit"
+                    disabled={isSavingKb}
+                    className="w-full py-3 rounded-xl font-bold text-white bg-gradient-to-r from-[#ff2a85] to-purple-600 hover:opacity-95 transition-opacity cursor-pointer flex items-center justify-center gap-2 shadow-[0_4px_20px_rgba(255,42,133,0.4)] disabled:opacity-60"
+                  >
+                    {isSavingKb ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        <span>সেভ হচ্ছে...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Check className="w-4 h-4" />
+                        <span>AI তথ্যভান্ডার সেভ করুন</span>
+                      </>
+                    )}
+                  </button>
+                </form>
               </div>
             )}
           </div>

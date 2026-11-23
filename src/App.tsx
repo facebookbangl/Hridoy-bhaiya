@@ -9,9 +9,10 @@ import {
   MessageCircle, Heart, ArrowUpRight, HelpCircle, Gem, Filter, 
   RotateCcw, ChevronDown, ChevronUp, Check, Clock 
 } from 'lucide-react';
-import { Account, Review, SiteSettings, Order, TopUpPackage } from './types';
+import { Account, Review, SiteSettings, Order, TopUpPackage, AIKnowledgeBase } from './types';
 import { initialAccounts, initialReviews, initialSiteSettings } from './data/initialData';
 import { initialTopUpPackages } from './data/topupPackages';
+import { DEFAULT_AI_KNOWLEDGE_BASE } from './data/aiKnowledgeBase';
 import { Header } from './components/Header';
 import { PaymentQuickBar } from './components/PaymentQuickBar';
 import { AccountCard } from './components/AccountCard';
@@ -24,6 +25,7 @@ import { FAQSection } from './components/FAQSection';
 import { SocialMediaSection, YouTubeIcon, TelegramIcon, FacebookIcon, YOUTUBE_MAIN_URL, YOUTUBE_BACKUP_URL, YOUTUBE_URL, TELEGRAM_URL, FACEBOOK_PAGE_URL } from './components/SocialMediaSection';
 import { AdminModal } from './components/AdminModal';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
+import { AIChatAssistant } from './components/AIChatAssistant';
 import { FloatingDiamondTopUp } from './components/FloatingDiamondTopUp';
 import { DiamondTopUpModal } from './components/DiamondTopUpModal';
 import { WelcomePopupModal } from './components/WelcomePopupModal';
@@ -33,7 +35,7 @@ import { Toast } from './components/Toast';
 import { shareAccountPost } from './utils/mediaStorage';
 import { formatWhatsAppUrl, OFFICIAL_WHATSAPP_NUMBER } from './utils/whatsapp';
 import { initMetaPixel, trackPixelPageView, trackPixelSearch } from './utils/metaPixel';
-import { safeGetJSON, safeSetJSON, safeSessionSet } from './utils/safeStorage';
+import { safeGetItem, safeSetItem, safeGetJSON, safeSetJSON, safeSessionSet } from './utils/safeStorage';
 
 export default function App() {
   // Safe storage persisted state with bulletproof error boundaries & memory fallbacks
@@ -87,15 +89,18 @@ export default function App() {
       if (saved && Array.isArray(saved) && saved.length > 0) {
         const validAccounts = saved.filter((acc: any) => acc && typeof acc === 'object' && acc.id && acc.code);
         
-        // Ensure FF-103 price is strictly updated to 15000 ৳ and level 78
+        // Ensure FF-103 price is updated to 15500 ৳ and level 78, and FF-120 stays 2999 ৳
         let accountsModified = false;
         const soldCodes = new Set(['FF-102', 'FF-106', 'FF-107', 'FF-108', 'FF-109']);
-        validAccounts.forEach((acc: any) => {
-          if (acc.code === 'FF-103' && (acc.price !== 15000 || acc.level !== 78)) {
-            acc.price = 15000;
+        const priceMigrationApplied = safeGetItem('zp_price_hike_400_500_v1') === 'true';
+        const initialByCode = new Map(initialAccounts.map((acc) => [acc.code, acc]));
+
+        validAccounts.forEach((acc: any, idx: number) => {
+          if (acc.code === 'FF-103' && (acc.price < 15500 || acc.level !== 78)) {
+            acc.price = 15500;
             acc.level = 78;
             acc.title = "👑 Female Rare ID Sale 🔥 ৪টি ইভো গান MAX + ৬৪০+ ড্রেস 😱";
-            acc.description = "ফিমেল রেয়ার আইডি কালেকশন! ৪টি ইভো গান ম্যাক্স, ৭৮ লেভেল এবং ৬৪০টির বেশি আনলকড বান্ডেল/ড্রেস। মাত্র ১৫০০০ টাকায় প্রিমিয়াম ভিআইপি কালেকশন আইডি।";
+            acc.description = "ফিমেল রেয়ার আইডি কালেকশন! ৪টি ইভো গান ম্যাক্স, ৭৮ লেভেল এবং ৬৪০টির বেশি আনলকড বান্ডেল/ড্রেস। মাত্র ১৫৫০০ টাকায় প্রিমিয়াম ভিআইপি কালেকশন আইডি।";
             accountsModified = true;
           }
           if (acc.code === 'FF-120' && acc.price !== 2999) {
@@ -106,11 +111,27 @@ export default function App() {
             }
             accountsModified = true;
           }
+          if (!priceMigrationApplied && acc.code !== 'FF-120') {
+            const updatedInitial = initialByCode.get(acc.code);
+            if (updatedInitial) {
+              acc.price = updatedInitial.price;
+              acc.title = updatedInitial.title;
+              acc.description = updatedInitial.description;
+              accountsModified = true;
+            } else if (idx > 0 && typeof acc.price === 'number') {
+              acc.price = acc.price + 500;
+              accountsModified = true;
+            }
+          }
           if (soldCodes.has(acc.code) && !acc.sold) {
             acc.sold = true;
             accountsModified = true;
           }
         });
+
+        if (!priceMigrationApplied) {
+          safeSetItem('zp_price_hike_400_500_v1', 'true');
+        }
 
         const existingIds = new Set(validAccounts.map((acc: any) => String(acc.id)));
         const existingCodes = new Set(validAccounts.map((acc: any) => String(acc.code || '')));
@@ -190,6 +211,15 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isWelcomePopupOpen, setIsWelcomePopupOpen] = useState(false);
   const [isYouTubePopupOpen, setIsYouTubePopupOpen] = useState(false);
+  const [aiKnowledgeBase, setAiKnowledgeBase] = useState<AIKnowledgeBase>(() => {
+    try {
+      const saved = safeGetJSON<AIKnowledgeBase>('zp_ai_knowledge', null as any);
+      if (saved && typeof saved === 'object' && saved.buyingRules) {
+        return { ...DEFAULT_AI_KNOWLEDGE_BASE, ...saved };
+      }
+    } catch {}
+    return DEFAULT_AI_KNOWLEDGE_BASE;
+  });
 
   // Initialize Meta Pixel & Facebook Ads Retargeting if ID configured
   useEffect(() => {
@@ -261,6 +291,45 @@ export default function App() {
   useEffect(() => {
     safeSetJSON('zp_topup_packages', topUpPackages);
   }, [topUpPackages]);
+
+  useEffect(() => {
+    safeSetJSON('zp_ai_knowledge', aiKnowledgeBase);
+  }, [aiKnowledgeBase]);
+
+  // Sync AI Knowledge Base from server if available
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3500);
+
+    fetch('/api/ai-knowledge', { signal: controller.signal })
+      .then((res) => {
+        clearTimeout(timeout);
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('application/json')) {
+          return res.json();
+        }
+        throw new Error('Static fallback');
+      })
+      .then((data) => {
+        if (data?.knowledgeBase && typeof data.knowledgeBase === 'object') {
+          setAiKnowledgeBase((prev) => {
+            if (prev.updatedAt && !data.knowledgeBase.updatedAt) return prev;
+            if (prev.updatedAt && data.knowledgeBase.updatedAt && prev.updatedAt > data.knowledgeBase.updatedAt) {
+              return prev;
+            }
+            return { ...DEFAULT_AI_KNOWLEDGE_BASE, ...data.knowledgeBase };
+          });
+        }
+      })
+      .catch(() => {
+        clearTimeout(timeout);
+      });
+
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, []);
 
   // Load server-side top-up packages dynamically if available (with 3.5s timeout)
   useEffect(() => {
@@ -1248,6 +1317,21 @@ export default function App() {
         <FloatingDiamondTopUp onOpenTopUp={handleOpenTopUpModal} />
       )}
 
+      {/* ZERO POINT FF AI Assistant (Floating Bottom-Right Chat Widget) */}
+      {(() => {
+        const available = accounts.filter((a) => !a.sold && a.status !== 'sold' && a.status !== 'pending');
+        const prices = available.map((a) => Number(a.price) || 0).filter((p) => p > 0);
+        return (
+          <AIChatAssistant
+            settings={settings}
+            knowledgeBase={aiKnowledgeBase}
+            availableCount={available.length}
+            minPrice={prices.length > 0 ? Math.min(...prices) : undefined}
+            maxPrice={prices.length > 0 ? Math.max(...prices) : undefined}
+          />
+        );
+      })()}
+
       {/* Floating WhatsApp Help */}
       <FloatingWhatsApp whatsappNumber={settings.whatsappNumber} />
 
@@ -1336,6 +1420,8 @@ export default function App() {
           topUpPackages={topUpPackages}
           onUpdateTopUpPackages={setTopUpPackages}
           onUpdateAccountStatus={handleUpdateAccountStatus}
+          aiKnowledgeBase={aiKnowledgeBase}
+          onUpdateAiKnowledgeBase={setAiKnowledgeBase}
         />
       )}
     </div>

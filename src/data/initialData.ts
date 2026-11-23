@@ -99,11 +99,11 @@ export const initialAccounts: Account[] = [
   {
     id: "ff_direct_19",
     code: "FF-119",
-    title: "🔥 Premium Free Fire ID | Level 72 | Prime 7 | Max 3 | মাত্র ৮,৫০০ টাকা!",
+    title: "🔥 Premium Free Fire ID | Level 72 | Prime 7 | Max 3 | মাত্র ৯,০০০ টাকা!",
     level: 72,
     evo: 3,
     emotes: 57,
-    price: 8500,
+    price: 9000,
     image: "/assets/aistudio/file_00000000be8081f5843c772cf28dbf37_9b4cfd54.png",
     images: ["/assets/aistudio/file_00000000be8081f5843c772cf28dbf37_9b4cfd54.png"],
     videoUrl: "/assets/aistudio/VID-20261109-WA0019_1fafba86.mp4",
@@ -129,7 +129,7 @@ export const initialAccounts: Account[] = [
 ✔️ Level Screen
 ✔️ Prime Level Screen
 
-💰 Price: 8,500 BDT
+💰 Price: 9,000 BDT
 
 📩 অ্যাকাউন্টটি নিতে যোগাযোগ করুন ZERO POINT FF-এর WhatsApp-এ।
 
@@ -139,11 +139,11 @@ export const initialAccounts: Account[] = [
   {
     id: "ff_direct_18",
     code: "FF-118",
-    title: "🔥 Premium Free Fire ID | 5 Max Evo | Prime 7 | মাত্র ১৩,৫০০৳",
+    title: "🔥 Premium Free Fire ID | 5 Max Evo | Prime 7 | মাত্র ১৪,০০০৳",
     level: 75,
     evo: 5,
     emotes: 80,
-    price: 13500,
+    price: 14000,
     image: "/assets/aistudio/file_000000001ad0820abf711107dad18337_25b093ea.png",
     images: ["/assets/aistudio/file_000000001ad0820abf711107dad18337_25b093ea.png"],
     videoUrl: "/assets/aistudio/VID-20261109-WA0001_9be6bdaa.mp4",
@@ -159,7 +159,7 @@ export const initialAccounts: Account[] = [
 
 ✨ আকর্ষণীয় কালেকশনসহ একটি প্রিমিয়াম Free Fire ID।
 
-💰 Selling Price: ১৩,৫০০ টাকা
+💰 Selling Price: ১৪,০০০ টাকা
 
 ✅ 100% Trusted
 ✅ Honest Business
@@ -171,11 +171,11 @@ export const initialAccounts: Account[] = [
   {
     id: "ff_direct_17",
     code: "FF-117",
-    title: "🔥 FREE FIRE PREMIUM ACCOUNT | 2 MAX EVO GUN | 97K+ DIAMOND SPENT | ৳6,550 🔥",
+    title: "🔥 FREE FIRE PREMIUM ACCOUNT | 2 MAX EVO GUN | 97K+ DIAMOND SPENT | ৳7,000 🔥",
     level: 77,
     evo: 2,
     emotes: 68,
-    price: 6550,
+    price: 7000,
     image: "/assets/aistudio/file_00000000db6c8211abec058c6fe92652_635b10b2.png",
     images: ["/assets/aistudio/file_00000000db6c8211abec058c6fe92652_635b10b2.png"],
     videoUrl: "/assets/aistudio/VID-20261109-WA0000_ecdd8636.mp4",
@@ -192,7 +192,7 @@ export const initialAccounts: Account[] = [
 - Evo Gun Max: 2টি
 - Diamond Spent: 97,000+
 - Server: Screenshot অনুযায়ী
-- Price: 6,550 BDT
+- Price: 7,000 BDT
 
 💎 Special Highlights:
 
@@ -201,7 +201,7 @@ export const initialAccounts: Account[] = [
 - Premium Account Collection
 - Attractive Profile & Rare Items
 
-💰 Selling Price: ৳6,550
+💰 Selling Price: ৳7,000
 
 📩 আগ্রহী হলে বিস্তারিত জানতে যোগাযোগ করুন।
 
@@ -211,11 +211,11 @@ export const initialAccounts: Account[] = [
   {
     id: "ff_direct_16",
     code: "FF-116",
-    title: "🔥 মাত্র ২০০০ টাকায় Free Fire Account Sale! 😍 | আগে ২৫০০৳ এখন ২০০০৳ | ZERO POINT FF",
+    title: "🔥 মাত্র ২৫০০ টাকায় Free Fire Account Sale! 😍 | প্রিমিয়াম কালেকশন | ZERO POINT FF",
     level: 72,
     evo: 3,
     emotes: 35,
-    price: 2000,
+    price: 2500,
     image: "/assets/aistudio/file_00000000117c8211aa8061a2dd17ae81_6ab82ae1.png",
     images: ["/assets/aistudio/file_00000000117c8211aa8061a2dd17ae81_6ab82ae1.png"],
     videoUrl: "/assets/aistudio/VID-20261108-WA0030_76687de2.mp4",
@@ -223,17 +223,15 @@ export const initialAccounts: Account[] = [
     sold: false,
     loginMethod: "Gmail",
     server: "BD / South Asia",
-    description: `🔥 Free Fire Account মাত্র ২০০০ টাকা!
+    description: `🔥 Free Fire Account মাত্র ২৫০০ টাকা!
 
-আগের দাম ছিল ২,৫০০ টাকা ❌
-বর্তমান অফার মূল্য মাত্র ২,০০০ টাকা! ✅
+বর্তমান মূল্য মাত্র ২,৫০০ টাকা! ✅
 
 যারা কম বাজেটে ভালো একটি Free Fire Account নিতে চাচ্ছেন, তাদের জন্য দারুণ সুযোগ। ❤️
 
 📌 অ্যাকাউন্টের বিস্তারিত দেখতে ভিডিওটি সম্পূর্ণ দেখুন।
 
-💰 Previous Price: 2500৳
-🔥 Current Price: 2000৳
+🔥 Current Price: 2500৳
 
 📲 যোগাযোগ ও অর্ডার:
 WhatsApp: 01722782496`,
@@ -242,11 +240,11 @@ WhatsApp: 01722782496`,
   {
     id: "ff_yt_15",
     code: "FF-115",
-    title: "এত কম দামে এমন FF আইডি ১৬৫০০! 😱 Prime 8 + 655+ Dress + 170+ Emote 🔥 Free Fire ID Sale!",
+    title: "এত কম দামে এমন FF আইডি ১৭০০০! 😱 Prime 8 + 655+ Dress + 170+ Emote 🔥 Free Fire ID Sale!",
     level: 76,
     evo: 8,
     emotes: 170,
-    price: 16500,
+    price: 17000,
     image: "https://i.ytimg.com/vi/MVVPBXac3mE/maxresdefault.jpg",
     images: ["https://i.ytimg.com/vi/MVVPBXac3mE/maxresdefault.jpg", accountOneImg, accountTwoImg, accountThreeImg],
     videoUrl: "https://youtu.be/MVVPBXac3mE?si=Y1AGkhvG6ESN39gw",
@@ -254,17 +252,17 @@ WhatsApp: 01722782496`,
     sold: false,
     loginMethod: "Gmail",
     server: "BD / South Asia",
-    description: "এত কম দামে এমন ভিআইপি FF আইডি মাত্র ১৬,৫০০ টাকায়! প্রাইম ৮, ৬৫৫+ ড্রেস কালেকশন এবং ১৭০+ ইমোট। ফুল ইনভেন্টরি ও গেমপ্লে ভিডিও দেখতে প্লে বাটনে ক্লিক করুন। ১০০% ফ্রেশ জিমেইল লগইন এবং নিরাপদ ইনস্ট্যান্ট ডেলিভারি।",
+    description: "এত কম দামে এমন ভিআইপি FF আইডি মাত্র ১৭,০০০ টাকায়! প্রাইম ৮, ৬৫৫+ ড্রেস কালেকশন এবং ১৭০+ ইমোট। ফুল ইনভেন্টরি ও গেমপ্লে ভিডিও দেখতে প্লে বাটনে ক্লিক করুন। ১০০% ফ্রেশ জিমেইল লগইন এবং নিরাপদ ইনস্ট্যান্ট ডেলিভারি।",
     featured: true
   },
   {
     id: "ff_yt_14",
     code: "FF-114",
-    title: "😱 ৭০০০ টাকার Free Fire ID-তে কী কী আছে? 🔥 Full Inventory Tour | Rare Outfit & Gun Skin Collection",
+    title: "😱 ৭৫০০ টাকার Free Fire ID-তে কী কী আছে? 🔥 Full Inventory Tour | Rare Outfit & Gun Skin Collection",
     level: 73,
     evo: 4,
     emotes: 60,
-    price: 7000,
+    price: 7500,
     image: "https://i.ytimg.com/vi/_B6wziw5Sss/maxresdefault.jpg",
     images: ["https://i.ytimg.com/vi/_B6wziw5Sss/maxresdefault.jpg", accountOneImg, accountTwoImg, accountThreeImg],
     videoUrl: "https://youtu.be/_B6wziw5Sss?si=uHQamCiUFPbPyHy9",
@@ -272,17 +270,17 @@ WhatsApp: 01722782496`,
     sold: false,
     loginMethod: "Gmail",
     server: "BD / South Asia",
-    description: "৭০০০ টাকার ফুল ভিআইপি আইডি ইনভেন্টরি ট্যুর! ৪টি প্রিমিয়াম ইভো গান, রেয়ার আউটফিট, পুরোনো সিজনের বান্ডেল ও গান স্কিন কালেকশন। সম্পূর্ণ রিভিউ ও গেমপ্লে ভিডিও দেখতে প্লে বাটনে ক্লিক করুন। ১০০% ফ্রেশ জিমেইল লগইন এবং নিরাপদ ডেলিভারি।",
+    description: "৭৫০০ টাকার ফুল ভিআইপি আইডি ইনভেন্টরি ট্যুর! ৪টি প্রিমিয়াম ইভো গান, রেয়ার আউটফিট, পুরোনো সিজনের বান্ডেল ও গান স্কিন কালেকশন। সম্পূর্ণ রিভিউ ও গেমপ্লে ভিডিও দেখতে প্লে বাটনে ক্লিক করুন। ১০০% ফ্রেশ জিমেইল লগইন এবং নিরাপদ ডেলিভারি।",
     featured: true
   },
   {
     id: "ff_yt_13",
     code: "FF-113",
-    title: "🔥 Level 74 Free Fire ID Review 😱 | 14K+ Likes | Evo Gun, Rare Outfit & Emote Collection! 10000Tk",
+    title: "🔥 Level 74 Free Fire ID Review 😱 | 14K+ Likes | Evo Gun, Rare Outfit & Emote Collection! 10500Tk",
     level: 74,
     evo: 4,
     emotes: 65,
-    price: 10000,
+    price: 10500,
     image: "https://i.ytimg.com/vi/CzMA3IsE10g/maxresdefault.jpg",
     images: ["https://i.ytimg.com/vi/CzMA3IsE10g/maxresdefault.jpg", accountOneImg, accountTwoImg, accountThreeImg],
     videoUrl: "https://youtu.be/CzMA3IsE10g?si=_Yxw4HdFVCS63DMp",
@@ -290,17 +288,17 @@ WhatsApp: 01722782496`,
     sold: false,
     loginMethod: "Gmail",
     server: "BD / South Asia",
-    description: "লেভেল ৭৪ ফুল ভিআইপি আইডি কালেকশন! ১৪K+ লাইক, প্রিমিয়াম ইভো গান, রেয়ার আউটফিট ও ইমোট কালেকশন মাত্র ১০,০০০ টাকায়। সম্পূর্ণ গেমপ্লে ও রিভিউ ভিডিও দেখতে প্লে বাটনে ক্লিক করুন। ১০০% ফ্রেশ জিমেইল লগইন এবং নিরাপদ ডেলিভারি।",
+    description: "লেভেল ৭৪ ফুল ভিআইপি আইডি কালেকশন! ১৪K+ লাইক, প্রিমিয়াম ইভো গান, রেয়ার আউটফিট ও ইমোট কালেকশন মাত্র ১০,৫০০ টাকায়। সম্পূর্ণ গেমপ্লে ও রিভিউ ভিডিও দেখতে প্লে বাটনে ক্লিক করুন। ১০০% ফ্রেশ জিমেইল লগইন এবং নিরাপদ ডেলিভারি।",
     featured: true
   },
   {
     id: "ff_yt_12",
     code: "FF-112",
-    title: "মাত্র ৭ হাজারে Almost 3 MAX FF আইডি! 🔥 এত সুন্দর কালেকশন মিস করবেন না 😱",
+    title: "মাত্র ৭,৫০০ টাকায় Almost 3 MAX FF আইডি! 🔥 এত সুন্দর কালেকশন মিস করবেন না 😱",
     level: 72,
     evo: 3,
     emotes: 58,
-    price: 7000,
+    price: 7500,
     image: "https://i.ytimg.com/vi/caKwS-zFiLk/maxresdefault.jpg",
     images: ["https://i.ytimg.com/vi/caKwS-zFiLk/maxresdefault.jpg", accountOneImg, accountTwoImg, accountThreeImg],
     videoUrl: "https://youtu.be/caKwS-zFiLk?si=7-KQdZRTNiiFxLuP",
@@ -308,17 +306,17 @@ WhatsApp: 01722782496`,
     sold: false,
     loginMethod: "Gmail",
     server: "BD / South Asia",
-    description: "মাত্র ৭ হাজারে Almost 3 MAX FF আইডি! 🔥 জিরো পয়েন্ট ব্যাকআপ চ্যানেলের স্পেশাল আইডি। অসাধারণ বান্ডেল ও গান কালেকশন। সম্পূর্ণ গেমপ্লে ও কালেকশন ভিডিও দেখতে প্লে বাটনে ক্লিক করুন। ১০০% ফ্রেশ জিমেইল লগইন এবং নিরাপদ ডেলিভারি।",
+    description: "মাত্র ৭,৫০০ টাকায় Almost 3 MAX FF আইডি! 🔥 জিরো পয়েন্ট ব্যাকআপ চ্যানেলের স্পেশাল আইডি। অসাধারণ বান্ডেল ও গান কালেকশন। সম্পূর্ণ গেমপ্লে ও কালেকশন ভিডিও দেখতে প্লে বাটনে ক্লিক করুন। ১০০% ফ্রেশ জিমেইল লগইন এবং নিরাপদ ডেলিভারি।",
     featured: true
   },
   {
     id: "ff_yt_11",
     code: "FF-111",
-    title: "মাত্র ৫৫০০ টাকায় ১টি EVO MAX + ১টি EVO Lv.6! 😱🔥 এমন FF ID মিস করবেন না!",
+    title: "মাত্র ৬০০০ টাকায় ১টি EVO MAX + ১টি EVO Lv.6! 😱🔥 এমন FF ID মিস করবেন না!",
     level: 71,
     evo: 2,
     emotes: 54,
-    price: 5500,
+    price: 6000,
     image: "https://i.ytimg.com/vi/dTYGE4BObXA/maxresdefault.jpg",
     images: ["https://i.ytimg.com/vi/dTYGE4BObXA/maxresdefault.jpg", accountOneImg, accountTwoImg, accountThreeImg],
     videoUrl: "https://youtu.be/dTYGE4BObXA?si=213cUtEwTYa20PVu",
@@ -326,17 +324,17 @@ WhatsApp: 01722782496`,
     sold: false,
     loginMethod: "Gmail",
     server: "BD / South Asia",
-    description: "মাত্র ৫৫০০ টাকায় ১টি ইভো গান MAX + ১টি ইভো গান লেভেল ৬! ফুল কালেকশন ও গেমপ্লে ভিডিও দেখতে প্লে বাটনে ক্লিক করুন। ১০০% ফ্রেশ জিমেইল লগইন এবং দ্রুত নিরাপদ ডেলিভারি।",
+    description: "মাত্র ৬০০০ টাকায় ১টি ইভো গান MAX + ১টি ইভো গান লেভেল ৬! ফুল কালেকশন ও গেমপ্লে ভিডিও দেখতে প্লে বাটনে ক্লিক করুন। ১০০% ফ্রেশ জিমেইল লগইন এবং দ্রুত নিরাপদ ডেলিভারি।",
     featured: true
   },
   {
     id: "ff_yt_10",
     code: "FF-110",
-    title: "এত সুন্দর কালেকশন মাত্র ১,০৫০ টাকায়! 🔥",
+    title: "এত সুন্দর কালেকশন মাত্র ১,৫০০ টাকায়! 🔥",
     level: 68,
     evo: 3,
     emotes: 45,
-    price: 1050,
+    price: 1500,
     image: "https://i.ytimg.com/vi/s2rGOlTlbKw/maxresdefault.jpg",
     images: ["https://i.ytimg.com/vi/s2rGOlTlbKw/maxresdefault.jpg", accountOneImg, accountTwoImg, accountThreeImg],
     videoUrl: "https://youtu.be/s2rGOlTlbKw?si=UdCUce01YjfQN2aT",
@@ -344,17 +342,17 @@ WhatsApp: 01722782496`,
     sold: false,
     loginMethod: "Gmail",
     server: "BD / South Asia",
-    description: "এত সুন্দর কালেকশন মাত্র ১,০৫০ টাকায়! 🔥 জিরো পয়েন্ট ব্যাকআপ চ্যানেলের স্পেশাল আইডি। সম্পূর্ণ কালেকশন ও গেমপ্লে ভিডিও দেখতে প্লে বাটনে ক্লিক করুন। ১০০% ফ্রেশ জিমেইল লগইন এবং দ্রুত নিরাপদ ডেলিভারি।",
+    description: "এত সুন্দর কালেকশন মাত্র ১,৫০০ টাকায়! 🔥 জিরো পয়েন্ট ব্যাকআপ চ্যানেলের স্পেশাল আইডি। সম্পূর্ণ কালেকশন ও গেমপ্লে ভিডিও দেখতে প্লে বাটনে ক্লিক করুন। ১০০% ফ্রেশ জিমেইল লগইন এবং দ্রুত নিরাপদ ডেলিভারি।",
     featured: true
   },
   {
     id: "ff_yt_1",
     code: "FF-101",
-    title: "৩টা Evo Gun MAX + Golden Profile 🔥 মাত্র ৭৫০০ টাকা!",
+    title: "৩টা Evo Gun MAX + Golden Profile 🔥 মাত্র ৮০০০ টাকা!",
     level: 73,
     evo: 3,
     emotes: 52,
-    price: 7500,
+    price: 8000,
     image: "https://i.ytimg.com/vi/a3HYuOd9p7c/maxresdefault.jpg",
     images: ["https://i.ytimg.com/vi/a3HYuOd9p7c/maxresdefault.jpg", accountOneImg, accountTwoImg],
     videoUrl: "https://youtu.be/a3HYuOd9p7c",
@@ -368,11 +366,11 @@ WhatsApp: 01722782496`,
   {
     id: "ff_yt_2",
     code: "FF-102",
-    title: "🚀 ৪টি ইভো গান ম্যাক্স 😳 মাত্র ৫ হাজার টাকায় ফুল প্রিমিয়াম FF ID!",
+    title: "🚀 ৪টি ইভো গান ম্যাক্স 😳 মাত্র ৫৫০০ টাকায় ফুল প্রিমিয়াম FF ID!",
     level: 72,
     evo: 4,
     emotes: 56,
-    price: 5000,
+    price: 5500,
     image: "https://i.ytimg.com/vi/lS4VSxHX7Fc/maxresdefault.jpg",
     images: ["https://i.ytimg.com/vi/lS4VSxHX7Fc/maxresdefault.jpg", accountTwoImg, accountThreeImg],
     videoUrl: "https://youtu.be/lS4VSxHX7Fc",
@@ -390,7 +388,7 @@ WhatsApp: 01722782496`,
     level: 78,
     evo: 4,
     emotes: 62,
-    price: 15000,
+    price: 15500,
     image: "https://i.ytimg.com/vi/1F1Wtz6bKBw/maxresdefault.jpg",
     images: ["https://i.ytimg.com/vi/1F1Wtz6bKBw/maxresdefault.jpg", accountThreeImg, accountOneImg],
     videoUrl: "https://youtu.be/1F1Wtz6bKBw",
@@ -398,17 +396,17 @@ WhatsApp: 01722782496`,
     sold: false,
     loginMethod: "Gmail (2-Step Off)",
     server: "BD / South Asia",
-    description: "ফিমেল রেয়ার আইডি কালেকশন! ৪টি ইভো গান ম্যাক্স, ৭৮ লেভেল এবং ৬৪০টির বেশি আনলকড বান্ডেল/ড্রেস। মাত্র ১৫০০০ টাকায় প্রিমিয়াম ভিআইপি কালেকশন আইডি।",
+    description: "ফিমেল রেয়ার আইডি কালেকশন! ৪টি ইভো গান ম্যাক্স, ৭৮ লেভেল এবং ৬৪০টির বেশি আনলকড বান্ডেল/ড্রেস। মাত্র ১৫৫০০ টাকায় প্রিমিয়াম ভিআইপি কালেকশন আইডি।",
     featured: true
   },
   {
     id: "ff_yt_4",
     code: "FF-104",
-    title: "😱 ১৪ EVO GUN MAX + ৮০ LEVEL আইডি 🔥 মাত্র ৪৫০০০ টাকায়!",
+    title: "😱 ১৪ EVO GUN MAX + ৮০ LEVEL আইডি 🔥 মাত্র ৪৫৫০০ টাকায়!",
     level: 80,
     evo: 14,
     emotes: 85,
-    price: 45000,
+    price: 45500,
     image: "https://i.ytimg.com/vi/D8oXFfYoOqs/maxresdefault.jpg",
     images: ["https://i.ytimg.com/vi/D8oXFfYoOqs/maxresdefault.jpg", accountOneImg, accountThreeImg],
     videoUrl: "https://youtu.be/D8oXFfYoOqs",
@@ -422,11 +420,11 @@ WhatsApp: 01722782496`,
   {
     id: "ff_yt_5",
     code: "FF-105",
-    title: "🔥 কোবরা ম্যাক্স ৬৯ লেভেল আইডি মাত্র ২৮০০ টাকায়! 😱 Premium Evo Account",
+    title: "🔥 কোবরা ম্যাক্স ৬৯ লেভেল আইডি মাত্র ৩৩০০ টাকায়! 😱 Premium Evo Account",
     level: 69,
     evo: 3,
     emotes: 48,
-    price: 2800,
+    price: 3300,
     image: "https://i.ytimg.com/vi/mZueY914_yw/maxresdefault.jpg",
     images: ["https://i.ytimg.com/vi/mZueY914_yw/maxresdefault.jpg", accountTwoImg, accountOneImg],
     videoUrl: "https://youtu.be/mZueY914_yw",
@@ -440,11 +438,11 @@ WhatsApp: 01722782496`,
   {
     id: "ff_yt_6",
     code: "FF-106",
-    title: "Free Fire ID Sell BD 2500 Tk taka || Free fire id sell Low  Price in Bangladesh 2026",
+    title: "Free Fire ID Sell BD 3000 Tk taka || Free fire id sell Low  Price in Bangladesh 2026",
     level: 68,
     evo: 3,
     emotes: 42,
-    price: 2500,
+    price: 3000,
     image: "https://i.ytimg.com/vi/DHoWHYBFO-Q/maxresdefault.jpg",
     images: ["https://i.ytimg.com/vi/DHoWHYBFO-Q/maxresdefault.jpg", accountOneImg, accountTwoImg],
     videoUrl: "https://youtu.be/DHoWHYBFO-Q",
@@ -452,17 +450,17 @@ WhatsApp: 01722782496`,
     sold: true,
     loginMethod: "Gmail",
     server: "BD / South Asia",
-    description: "Free Fire ID Sell BD 2500 Tk taka || Free fire id sell Low  Price in Bangladesh 2026। সম্পূর্ণ গেমপ্লে ও কালেকশন ভিডিও দেখতে প্লে বাটনে ক্লিক করুন। ১০০% ফ্রেশ জিমেইল লগইন এবং নিরাপদ ডেলিভারি।",
+    description: "Free Fire ID Sell BD 3000 Tk taka || Free fire id sell Low  Price in Bangladesh 2026। সম্পূর্ণ গেমপ্লে ও কালেকশন ভিডিও দেখতে প্লে বাটনে ক্লিক করুন। ১০০% ফ্রেশ জিমেইল লগইন এবং নিরাপদ ডেলিভারি।",
     featured: true
   },
   {
     id: "ff_yt_7",
     code: "FF-107",
-    title: "ff id sell bd 2200 tk today | ff id seller bd | free fire id sell bd | ff id sale bd low price",
+    title: "ff id sell bd 2700 tk today | ff id seller bd | free fire id sell bd | ff id sale bd low price",
     level: 66,
     evo: 2,
     emotes: 38,
-    price: 2200,
+    price: 2700,
     image: "https://i.ytimg.com/vi/RcqwUjVZ028/maxresdefault.jpg",
     images: ["https://i.ytimg.com/vi/RcqwUjVZ028/maxresdefault.jpg", accountTwoImg, accountThreeImg],
     videoUrl: "https://youtu.be/RcqwUjVZ028",
@@ -470,17 +468,17 @@ WhatsApp: 01722782496`,
     sold: true,
     loginMethod: "Facebook / Gmail",
     server: "BD / South Asia",
-    description: "ff id sell bd 2200 tk today | ff id seller bd | free fire id sell bd | ff id sale bd low price। ফুল কালেকশন রিভিউ দেখতে প্লে বাটনে চাপুন। ১০০% ভেরিফায়েড ফ্রি ফায়ার একাউন্ট।",
+    description: "ff id sell bd 2700 tk today | ff id seller bd | free fire id sell bd | ff id sale bd low price। ফুল কালেকশন রিভিউ দেখতে প্লে বাটনে চাপুন। ১০০% ভেরিফায়েড ফ্রি ফায়ার একাউন্ট।",
     featured: true
   },
   {
     id: "ff_yt_8",
     code: "FF-108",
-    title: "free fire id sell bd 4000 tk today || 4000 taka ff id sell bd || ff id seller || ff id sale bd 2026",
+    title: "free fire id sell bd 4500 tk today || 4500 taka ff id sell bd || ff id seller || ff id sale bd 2026",
     level: 71,
     evo: 4,
     emotes: 50,
-    price: 4000,
+    price: 4500,
     image: "https://i.ytimg.com/vi/HjUt1UmSCCw/hqdefault.jpg",
     images: ["https://i.ytimg.com/vi/HjUt1UmSCCw/hqdefault.jpg", accountThreeImg, accountOneImg],
     videoUrl: "https://youtu.be/HjUt1UmSCCw",
@@ -488,17 +486,17 @@ WhatsApp: 01722782496`,
     sold: true,
     loginMethod: "Gmail",
     server: "BD / South Asia",
-    description: "free fire id sell bd 4000 tk today || 4000 taka ff id sell bd || ff id seller || ff id sale bd 2026। আকর্ষণীয় ইভো ও বান্ডেল কালেকশন। ১০০% ভেরিফায়েড ও নিরাপদ ডিল।",
+    description: "free fire id sell bd 4500 tk today || 4500 taka ff id sell bd || ff id seller || ff id sale bd 2026। আকর্ষণীয় ইভো ও বান্ডেল কালেকশন। ১০০% ভেরিফায়েড ও নিরাপদ ডিল।",
     featured: true
   },
   {
     id: "ff_yt_9",
     code: "FF-109",
-    title: "Free Fire ID Sell BD 500 Tk taka || free fire id sell Low  Price in Bangladesh 2026",
+    title: "Free Fire ID Sell BD 1000 Tk taka || free fire id sell Low  Price in Bangladesh 2026",
     level: 60,
     evo: 1,
     emotes: 25,
-    price: 500,
+    price: 1000,
     image: "https://i.ytimg.com/vi/C3Ypmfotwu4/maxresdefault.jpg",
     images: ["https://i.ytimg.com/vi/C3Ypmfotwu4/maxresdefault.jpg", accountOneImg, accountTwoImg],
     videoUrl: "https://youtu.be/C3Ypmfotwu4",
@@ -506,7 +504,7 @@ WhatsApp: 01722782496`,
     sold: true,
     loginMethod: "Gmail",
     server: "BD / South Asia",
-    description: "Free Fire ID Sell BD 500 Tk taka || free fire id sell Low  Price in Bangladesh 2026। মাত্র ৫০০ টাকায় বাজেট ফ্রেন্ডলি ফ্রেশ ফ্রি ফায়ার একাউন্ট। ফুল রিভিউ দেখুন।",
+    description: "Free Fire ID Sell BD 1000 Tk taka || free fire id sell Low  Price in Bangladesh 2026। মাত্র ১০০০ টাকায় বাজেট ফ্রেন্ডলি ফ্রেশ ফ্রি ফায়ার একাউন্ট। ফুল রিভিউ দেখুন।",
     featured: true
   }
 ];

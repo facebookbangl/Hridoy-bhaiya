@@ -41,8 +41,10 @@ export function formatAccountWhatsAppOrderMessage(account: {
   level?: number;
   evo?: number;
 }): string {
-  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://zeropointff.com';
-  const accountLink = `${currentOrigin}/#id=${account.code}`;
+  const currentUrl =
+    typeof window !== 'undefined' && window.location?.href
+      ? window.location.href
+      : `https://zeropointff.com/?id=${encodeURIComponent(account.code)}`;
 
   return `আসসালামু আলাইকুম ZERO POINT FF,
 আমি এই Free Fire Account-টি কিনতে আগ্রহী:
@@ -50,7 +52,7 @@ export function formatAccountWhatsAppOrderMessage(account: {
 📌 আইডি কোড: ${account.code}
 🎮 টাইটেল: ${account.title}
 💰 নির্ধারিত মূল্য: ${account.price.toLocaleString('bn-BD')} ৳ (${account.price} BDT)
-🔗 অ্যাকাউন্ট লিংক: ${accountLink}
+🔗 বর্তমান লিংক: ${currentUrl}
 
 আমি দ্রুত এই আইডিটি কেনার জন্য অর্ডার নিশ্চিত করতে চাই। অনুগ্রহ করে পেমেন্ট ভেরিফিকেশন ও হ্যান্ডওভার গাইডলাইন দিন। ধন্যবাদ!`;
 }
