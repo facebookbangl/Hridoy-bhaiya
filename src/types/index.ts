@@ -35,12 +35,8 @@ export interface PaymentSettings {
   bkash: string;
   bkashType: 'Personal';
   bkashMethod: 'Send Money';
-  nagad: string;
-  nagadType: 'Personal';
-  nagadMethod: 'Send Money';
-  rocket: string;
-  rocketType: 'Personal';
-  rocketStatus: 'Coming Soon' | 'Enabled' | 'Disabled';
+  whatsappNumber: string;
+  paymentCountdownSeconds: number;
   paymentInstructions: string[];
 }
 
@@ -51,10 +47,11 @@ export interface SiteSettings {
   bkash: string;
   bkashType?: string;
   bkashMethod?: string;
-  nagad: string;
+  paymentCountdownSeconds?: number;
+  nagad?: string;
   nagadType?: string;
   nagadMethod?: string;
-  rocket: string;
+  rocket?: string;
   rocketType?: string;
   rocketStatus?: 'Coming Soon' | 'Enabled' | 'Disabled';
   paymentInstructions?: string[];
@@ -95,6 +92,8 @@ export interface TopUpPackage {
 
 export type OrderType = 'id_purchase' | 'diamond_topup';
 
+export type OrderStatus = 'Pending' | 'Verified' | 'Rejected';
+
 export interface Order {
   id: string;
   type?: OrderType; // 'id_purchase' | 'diamond_topup'
@@ -108,9 +107,9 @@ export interface Order {
   price: number;
   customerName: string;
   senderNumber: string;
-  method: 'bKash' | 'Nagad' | 'Rocket';
+  method: 'bKash';
   trxId: string;
-  status: 'Pending' | 'Completed' | 'Cancelled';
+  status: OrderStatus;
   timestamp: string;
   // Coupon & Discount details
   couponCode?: string;

@@ -1,12 +1,13 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { 
   X, Lock, Unlock, Settings, PlusCircle, CheckSquare, MessageSquare, 
   Trash2, ToggleLeft, ToggleRight, ShieldAlert, ShoppingBag, Check, 
   Upload, Image as ImageIcon, Video as VideoIcon, ArrowLeft, ArrowRight, 
   Star, RefreshCw, AlertCircle, Play, Eye, Smartphone, LogOut, KeyRound, ShieldCheck,
-  Sparkles, Gem, Ticket, Zap, Flame, Bot
+  Sparkles, Gem, Ticket, Zap, Flame, Bot, Clock, CreditCard, Copy, Search,
+  CheckCircle2, XCircle
 } from 'lucide-react';
-import { Account, SiteSettings, Review, Order, TopUpPackage, AIKnowledgeBase } from '../types';
+import { Account, SiteSettings, Review, Order, OrderStatus, TopUpPackage, AIKnowledgeBase } from '../types';
 import { DEFAULT_AI_KNOWLEDGE_BASE } from '../data/aiKnowledgeBase';
 import { 
   processImageFile, 
@@ -18,6 +19,12 @@ import {
 } from '../utils/mediaStorage';
 import { OFFICIAL_WHATSAPP_NUMBER } from '../utils/whatsapp';
 import { safeGetItem, safeSetItem, safeSessionGet, safeSessionSet } from '../utils/safeStorage';
+
+function clampCountdownSeconds(val: unknown): number {
+  const num = Math.round(Number(val));
+  if (!Number.isFinite(num)) return 15;
+  return Math.min(30, Math.max(10, num));
+}
 
 interface AdminModalProps {
   isOpen: boolean;
@@ -32,7 +39,8 @@ interface AdminModalProps {
   onApproveReview: (id: string) => void;
   onDeleteReview: (id: string) => void;
   orders: Order[];
-  onUpdateOrderStatus: (id: string, status: Order['status']) => void;
+  onUpdateOrderStatus: (id: string, status: Order['status'], adminToken?: string) => void;
+  onSyncServerOrders?: (serverOrders: Order[]) => void;
   onShowToast: (msg: string) => void;
   onPreviewWelcomePopup?: () => void;
   onPreviewYouTubePopup?: () => void;
@@ -57,6 +65,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   onDeleteReview,
   orders,
   onUpdateOrderStatus,
+  onSyncServerOrders,
   onShowToast,
   onPreviewWelcomePopup,
   onPreviewYouTubePopup,
@@ -73,11 +82,16 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   });
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'settings' | 'accounts' | 'orders' | 'reviews' | 'topup' | 'ai_kb'>('accounts');
+  const [activeTab, setActiveTab] = useState<'accounts' | 'payment' | 'orders' | 'settings' | 'reviews' | 'topup' | 'ai_kb'>('accounts');
   const [adminPackages, setAdminPackages] = useState<TopUpPackage[]>(topUpPackages);
   const [isSavingPackages, setIsSavingPackages] = useState(false);
   const [kbDraft, setKbDraft] = useState<AIKnowledgeBase>(aiKnowledgeBase || DEFAULT_AI_KNOWLEDGE_BASE);
   const [isSavingKb, setIsSavingKb] = useState(false);
+
+  // Order & Transaction ID filters
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | OrderStatus>('all');
+  const [orderSearchQuery, setOrderSearchQuery] = useState('');
+  const [isRefreshingOrders, setIsRefreshingOrders] = useState(false);
 
   useEffect(() => {
     if (aiKnowledgeBase) {
@@ -114,7 +128,35 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     }
   }, []);
 
-  // Form states for settings
+  // Load server orders when authenticated
+  const handleRefreshOrders = async (quiet = false) => {
+    if (!adminToken) return;
+    setIsRefreshingOrders(true);
+    try {
+      const res = await fetch('/api/admin/orders', {
+        headers: { Authorization: `Bearer ${adminToken}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.success && Array.isArray(data.orders) && onSyncServerOrders) {
+          onSyncServerOrders(data.orders);
+          if (!quiet) onShowToast('অর্ডার ও TrxID তালিকা আপডেট করা হয়েছে!');
+        }
+      }
+    } catch {
+      if (!quiet) onShowToast('সার্ভার থেকে অর্ডার লোড করা যায়নি।');
+    } finally {
+      setIsRefreshingOrders(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen && isAuthenticated && adminToken) {
+      handleRefreshOrders(true);
+    }
+  }, [isOpen, isAuthenticated, adminToken]);
+
+  // Form states for Payment & Site Settings
   const [waNum, setWaNum] = useState(() => {
     const num = settings.whatsappNumber;
     if (!num || num.includes('1700000000') || num === '8801700000000') {
@@ -124,21 +166,18 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   });
   const [logoUrl, setLogoUrl] = useState(settings.logoUrl);
   const [bkash, setBkash] = useState(settings.bkash || '01312452160');
-  const [nagad, setNagad] = useState(settings.nagad || '01722782496');
-  const [rocket, setRocket] = useState(settings.rocket || '019XXXXXXXX');
-  const [rocketStatus, setRocketStatus] = useState<'Coming Soon' | 'Enabled' | 'Disabled'>(
-    (settings.rocketStatus as any) || 'Coming Soon'
+  const [paymentCountdownSeconds, setPaymentCountdownSeconds] = useState<number>(() =>
+    clampCountdownSeconds(settings.paymentCountdownSeconds)
   );
   const [paymentInstructions, setPaymentInstructions] = useState<string[]>(
     settings.paymentInstructions && settings.paymentInstructions.length > 0
       ? settings.paymentInstructions
       : [
-          'উপলব্ধ পেমেন্ট মেথড (bKash অথবা Nagad) নির্বাচন করুন।',
-          'প্রদর্শিত নম্বরের পাশের "Copy Number" বাটনে চাপ দিয়ে নম্বরটি কপি করুন।',
-          'আপনার bKash বা Nagad মোবাইল ফিন্যান্সিয়াল সার্ভিস অ্যাপ ওপেন করুন।',
-          'Send Money অপশন ব্যবহার করে নির্ধারিত পরিমাণ টাকা ওই নম্বরে পাঠান।',
-          'টাকা পাঠানোর পর প্রাপ্ত ট্রানজেকশন আইডি (TrxID) ফর্মে সঠিকভাবে লিখুন।',
-          'সব তথ্য যাচাই করে "অর্ডার কনফার্ম করুন" বাটনে চাপ দিয়ে সাবমিট সম্পন্ন করুন।'
+          "প্রদর্শিত অফিসিয়াল bKash Personal নম্বরের পাশের 'Copy Number' বাটনে চাপ দিয়ে নম্বরটি কপি করুন।",
+          "আপনার bKash অ্যাপ ওপেন করে 'Send Money' অপশন ব্যবহার করে নির্ধারিত পরিমাণ টাকা পাঠান।",
+          'টাকা পাঠানোর পর প্রাপ্ত Transaction ID (TrxID) ইনপুট বক্সে লিখে সাবমিট করুন।',
+          'সাবমিট করার পর কাউন্টডাউন টাইমার শেষ হওয়া পর্যন্ত অপেক্ষা করুন—স্বয়ংক্রিয়ভাবে WhatsApp খুলবে।',
+          'WhatsApp-এ নিজে Send চেপে অ্যাডমিনের সাথে যোগাযোগ ও যাচাই সম্পন্ন হলেই অ্যাকাউন্ট পাবেন।'
         ]
   );
   const [isSavingSettings, setIsSavingSettings] = useState(false);
@@ -392,11 +431,10 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     e.preventDefault();
     setSettingsFeedback(null);
 
-    // Validate bKash number
     const phoneRegex = /^01[3-9]\d{8}$/;
     const cleanBkash = bkash.trim();
-    const cleanNagad = nagad.trim();
-    const cleanRocket = rocket.trim();
+    const cleanWhatsapp = waNum.trim();
+    const clampedTimer = clampCountdownSeconds(paymentCountdownSeconds);
 
     if (!phoneRegex.test(cleanBkash)) {
       setSettingsFeedback({
@@ -407,21 +445,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
       return;
     }
 
-    if (!phoneRegex.test(cleanNagad)) {
+    if (!phoneRegex.test(cleanWhatsapp)) {
       setSettingsFeedback({
         type: 'error',
-        message: 'অকার্যকর Nagad নম্বর! সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01722782496)।'
+        message: 'অকার্যকর WhatsApp নম্বর! সঠিক ১১ ডিজিটের নম্বর দিন (যেমন: 01722782496)।'
       });
-      onShowToast('সঠিক Nagad নম্বর দিন!');
-      return;
-    }
-
-    if (rocketStatus === 'Enabled' && cleanRocket && !phoneRegex.test(cleanRocket)) {
-      setSettingsFeedback({
-        type: 'error',
-        message: 'Rocket সচল করতে হলে সঠিক ১১ ডিজিটের মোবাইল নম্বর প্রদান করুন।'
-      });
-      onShowToast('সঠিক Rocket নম্বর দিন!');
+      onShowToast('সঠিক WhatsApp নম্বর দিন!');
       return;
     }
 
@@ -429,17 +458,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
     const updatedData: SiteSettings = {
       ...settings,
-      whatsappNumber: (waNum.trim() && !waNum.includes('1700000000')) ? waNum.trim() : OFFICIAL_WHATSAPP_NUMBER,
+      whatsappNumber: cleanWhatsapp,
       logoUrl: logoUrl.trim(),
       bkash: cleanBkash,
       bkashType: 'Personal',
       bkashMethod: 'Send Money',
-      nagad: cleanNagad,
-      nagadType: 'Personal',
-      nagadMethod: 'Send Money',
-      rocket: cleanRocket,
-      rocketType: 'Personal',
-      rocketStatus: rocketStatus,
+      paymentCountdownSeconds: clampedTimer,
       paymentInstructions: paymentInstructions,
       noticeText: notice.trim(),
       welcomePopupEnabled,
@@ -459,7 +483,6 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     };
 
     try {
-      // Server-side persistent storage and authentication check
       const res = await fetch('/api/admin/payment-settings', {
         method: 'POST',
         headers: {
@@ -468,9 +491,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         },
         body: JSON.stringify({
           bkash: cleanBkash,
-          nagad: cleanNagad,
-          rocket: cleanRocket,
-          rocketStatus: rocketStatus,
+          whatsappNumber: cleanWhatsapp,
+          paymentCountdownSeconds: clampedTimer,
           paymentInstructions: paymentInstructions
         })
       });
@@ -481,18 +503,19 @@ export const AdminModal: React.FC<AdminModalProps> = ({
         throw new Error(result.error || 'সার্ভারে পেমেন্ট সেটিংস সেভ করতে ব্যর্থ হয়েছে।');
       }
 
+      setPaymentCountdownSeconds(clampedTimer);
       onUpdateSettings(updatedData);
       setSettingsFeedback({
         type: 'success',
-        message: 'পেমেন্ট ও সাইট সেটিংস সফলভাবে ডাটাবেজে সংরক্ষিত হয়েছে!'
+        message: 'পেমেন্ট সেটিংস (bKash, WhatsApp, কাউন্টডাউন টাইমার ও নির্দেশনা) সফলভাবে সংরক্ষিত হয়েছে!'
       });
-      onShowToast('সেটিংস সফলভাবে সংরক্ষিত হয়েছে!');
-    } catch (err: any) {
-      // Even if offline/local, still preserve in client state
+      onShowToast('পেমেন্ট ও সাইট সেটিংস সফলভাবে সংরক্ষিত হয়েছে!');
+    } catch {
+      setPaymentCountdownSeconds(clampedTimer);
       onUpdateSettings(updatedData);
       setSettingsFeedback({
         type: 'success',
-        message: 'সেটিংস সফলভাবে ব্রাউজার ও লোকাল স্টোরেজে সংরক্ষিত হয়েছে!'
+        message: 'সেটিংস সফলভাবে লোকাল স্টোরেজে সংরক্ষিত হয়েছে!'
       });
       onShowToast('সেটিংস সংরক্ষিত হয়েছে!');
     } finally {
@@ -694,6 +717,21 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   };
 
   const pendingReviews = reviews.filter((r) => !r.approved);
+  const pendingOrdersCount = orders.filter((o) => o.status === 'Pending').length;
+  const filteredOrders = useMemo(() => {
+    const q = orderSearchQuery.trim().toLowerCase();
+    return orders.filter((ord) => {
+      if (orderStatusFilter !== 'all' && ord.status !== orderStatusFilter) return false;
+      if (!q) return true;
+      return (
+        (ord.trxId || '').toLowerCase().includes(q) ||
+        (ord.accountCode || '').toLowerCase().includes(q) ||
+        (ord.customerName || '').toLowerCase().includes(q) ||
+        (ord.id || '').toLowerCase().includes(q) ||
+        (ord.senderNumber || '').toLowerCase().includes(q)
+      );
+    });
+  }, [orders, orderStatusFilter, orderSearchQuery]);
 
   if (!isOpen) return null;
 
@@ -816,10 +854,10 @@ export const AdminModal: React.FC<AdminModalProps> = ({
           /* View 2: Authenticated Dashboard */
           <div>
             {/* Tabs Navigation */}
-            <div className="flex flex-wrap gap-2 mb-6 p-1.5 rounded-xl bg-black/40 border border-white/5">
+            <div className="flex flex-wrap gap-1.5 sm:gap-2 mb-6 p-1.5 rounded-xl bg-black/40 border border-white/5">
               <button
                 onClick={() => setActiveTab('accounts')}
-                className={`flex-1 min-w-[120px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`flex-1 min-w-[110px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                   activeTab === 'accounts'
                     ? 'bg-[#ff2a85] text-white shadow-md'
                     : 'text-[#d8b4d8] hover:text-white hover:bg-white/5'
@@ -830,8 +868,37 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               </button>
 
               <button
+                onClick={() => setActiveTab('payment')}
+                className={`flex-1 min-w-[125px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                  activeTab === 'payment'
+                    ? 'bg-gradient-to-r from-[#e2136e] to-[#ff2a85] text-white shadow-md'
+                    : 'text-[#d8b4d8] hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <CreditCard className="w-3.5 h-3.5" />
+                <span>পেমেন্ট সেটিংস</span>
+                {pendingOrdersCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-black text-[10px] font-black">
+                    {pendingOrdersCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                onClick={() => setActiveTab('orders')}
+                className={`flex-1 min-w-[115px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                  activeTab === 'orders'
+                    ? 'bg-[#ff2a85] text-white shadow-md'
+                    : 'text-[#d8b4d8] hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <ShoppingBag className="w-3.5 h-3.5" />
+                <span>অর্ডার ও TrxID ({orders.length})</span>
+              </button>
+
+              <button
                 onClick={() => setActiveTab('settings')}
-                className={`flex-1 min-w-[120px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`flex-1 min-w-[110px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                   activeTab === 'settings'
                     ? 'bg-[#ff2a85] text-white shadow-md'
                     : 'text-[#d8b4d8] hover:text-white hover:bg-white/5'
@@ -842,44 +909,32 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               </button>
 
               <button
-                onClick={() => setActiveTab('orders')}
-                className={`flex-1 min-w-[120px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  activeTab === 'orders'
-                    ? 'bg-[#ff2a85] text-white shadow-md'
-                    : 'text-[#d8b4d8] hover:text-white hover:bg-white/5'
-                }`}
-              >
-                <ShoppingBag className="w-3.5 h-3.5" />
-                <span>অর্ডার তালিকা ({orders.length})</span>
-              </button>
-
-              <button
                 onClick={() => setActiveTab('reviews')}
-                className={`flex-1 min-w-[120px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`flex-1 min-w-[100px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                   activeTab === 'reviews'
                     ? 'bg-[#ff2a85] text-white shadow-md'
                     : 'text-[#d8b4d8] hover:text-white hover:bg-white/5'
                 }`}
               >
                 <MessageSquare className="w-3.5 h-3.5" />
-                <span>রিভিউ মডারেশন {pendingReviews.length > 0 && `(${pendingReviews.length})`}</span>
+                <span>রিভিউ {pendingReviews.length > 0 && `(${pendingReviews.length})`}</span>
               </button>
 
               <button
                 onClick={() => setActiveTab('topup')}
-                className={`flex-1 min-w-[120px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`flex-1 min-w-[105px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                   activeTab === 'topup'
                     ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md'
                     : 'text-[#d8b4d8] hover:text-white hover:bg-white/5'
                 }`}
               >
                 <Gem className="w-3.5 h-3.5 text-cyan-400" />
-                <span>টপ-আপ প্যাকেজ ({adminPackages.length})</span>
+                <span>টপ-আপ ({adminPackages.length})</span>
               </button>
 
               <button
                 onClick={() => setActiveTab('ai_kb')}
-                className={`flex-1 min-w-[120px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`flex-1 min-w-[110px] py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                   activeTab === 'ai_kb'
                     ? 'bg-gradient-to-r from-[#ff2a85] to-purple-600 text-white shadow-md'
                     : 'text-[#d8b4d8] hover:text-white hover:bg-white/5'
@@ -1458,11 +1513,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({
               </div>
             )}
 
-            {/* TAB: PAYMENT & SITE SETTINGS */}
-            {activeTab === 'settings' && (
+            {/* TAB: DEDICATED PAYMENT SETTINGS SECTION (All 7 Required Options) */}
+            {activeTab === 'payment' && (
               <div className="space-y-6">
-                <form onSubmit={handleSaveSettings} className="space-y-5">
-                {/* Status Feedback Banner */}
                 {settingsFeedback && (
                   <div
                     className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${
@@ -1480,146 +1533,134 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   </div>
                 )}
 
-                {/* ================= PAYMENT SETTINGS SECTION ================= */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-black/50 border border-[#ff2a85]/30 space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                <form onSubmit={handleSaveSettings} className="p-4 sm:p-5 rounded-2xl bg-black/50 border border-[#e2136e]/40 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
                     <div>
                       <h4 className="font-bold text-sm sm:text-base text-white flex items-center gap-2">
-                        <Smartphone className="w-4 h-4 text-[#ff2a85]" />
-                        <span>পেমেন্ট সেটিংস (Payment Settings)</span>
+                        <CreditCard className="w-4 h-4 text-[#e2136e]" />
+                        <span>Payment Settings (পেমেন্ট ব্যবস্থাপনা)</span>
                       </h4>
                       <p className="text-[11px] text-[#d8b4d8] mt-0.5">
-                        গ্রাহকদের জন্য bKash, Nagad ও Rocket এর পেমেন্ট নম্বর ও প্রাপ্যতা নির্ধারণ করুন।
+                        শুধুমাত্র bKash Personal (Send Money) সক্রিয়। সব পেমেন্ট যাচাই অ্যাডমিন দ্বারা ম্যানুয়ালি সম্পন্ন হয়।
                       </p>
                     </div>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-semibold">
-                      সার্ভার সিঙ্ক
+                    <span className="text-[10px] px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-semibold">
+                      bKash Only · Manual Verification
                     </span>
                   </div>
 
-                  {/* 1. bKash Settings Card */}
-                  <div className="p-3.5 rounded-xl bg-[#1a0e1c] border border-[#e2136e]/30 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#e2136e]" />
-                        <span className="text-xs sm:text-sm font-bold text-white">১. bKash পেমেন্ট সেটিংস</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
+                  {/* 1. bKash Number Edit & 2. WhatsApp Number Edit */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="p-3.5 rounded-xl bg-[#1a0e1c] border border-[#e2136e]/35 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#e2136e]" />
+                          ১. bKash Number Edit
+                        </span>
                         <span className="text-[10px] px-2 py-0.5 rounded bg-[#e2136e]/20 text-pink-200 font-semibold">
-                          Account: Personal
-                        </span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-white/5 text-zinc-300">
-                          Method: Send Money
+                          Personal · Send Money
                         </span>
                       </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] text-zinc-300 mb-1 font-medium">
-                        bKash পেমেন্ট নম্বর (১১ ডিজিট):
-                      </label>
                       <input
                         type="tel"
                         required
                         value={bkash}
                         onChange={(e) => setBkash(e.target.value)}
-                        placeholder="যেমন: 01312452160"
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-black/60 border border-white/10 text-white font-mono text-sm tracking-wider focus:outline-none focus:border-[#e2136e]"
+                        placeholder="01312452160"
+                        className="w-full px-3.5 py-2.5 rounded-lg bg-black/60 border border-white/15 text-white font-mono text-sm tracking-wider focus:outline-none focus:border-[#e2136e]"
                       />
-                      <span className="text-[10px] text-zinc-400 mt-1 block">
-                        * এই নম্বরটি গ্রাহক চেকআউট পেজে দেখতে পাবেন এবং ১-ট্যাপে কপি করতে পারবেন।
+                      <span className="text-[10px] text-zinc-400 block">
+                        কাস্টমার চেকআউটে শুধুমাত্র এই bKash Personal নম্বরটি দেখতে পাবেন।
                       </span>
                     </div>
-                  </div>
 
-                  {/* 2. Nagad Settings Card */}
-                  <div className="p-3.5 rounded-xl bg-[#1c120e] border border-[#f7941d]/30 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#f7941d]" />
-                        <span className="text-xs sm:text-sm font-bold text-white">২. Nagad পেমেন্ট সেটিংস</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-[#f7941d]/20 text-amber-200 font-semibold">
-                          Account: Personal
+                    <div className="p-3.5 rounded-xl bg-[#0d1c16] border border-[#25D366]/35 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#25D366]" />
+                          ২. WhatsApp Number Edit
                         </span>
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-white/5 text-zinc-300">
-                          Method: Send Money
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-[#25D366]/15 text-emerald-300 font-semibold">
+                          Auto Redirect Target
                         </span>
                       </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-[11px] text-zinc-300 mb-1 font-medium">
-                        Nagad পেমেন্ট নম্বর (১১ ডিজিট):
-                      </label>
                       <input
                         type="tel"
                         required
-                        value={nagad}
-                        onChange={(e) => setNagad(e.target.value)}
-                        placeholder="যেমন: 01722782496"
-                        className="w-full px-3.5 py-2.5 rounded-lg bg-black/60 border border-white/10 text-white font-mono text-sm tracking-wider focus:outline-none focus:border-[#f7941d]"
+                        value={waNum}
+                        onChange={(e) => setWaNum(e.target.value)}
+                        placeholder="01722782496"
+                        className="w-full px-3.5 py-2.5 rounded-lg bg-black/60 border border-white/15 text-white font-mono text-sm tracking-wider focus:outline-none focus:border-[#25D366]"
                       />
-                      <span className="text-[10px] text-zinc-400 mt-1 block">
-                        * এই নম্বরটি গ্রাহক চেকআউট পেজে দেখতে পাবেন এবং ১-ট্যাপে কপি করতে পারবেন।
+                      <span className="text-[10px] text-zinc-400 block">
+                        কাউন্টডাউন টাইমার শেষে এই WhatsApp নম্বরে রিডাইরেক্ট হবে।
                       </span>
                     </div>
                   </div>
 
-                  {/* 3. Rocket Payment Availability Card */}
-                  <div className="p-3.5 rounded-xl bg-[#190f1d] border border-[#8c3494]/30 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#8c3494]" />
-                        <span className="text-xs sm:text-sm font-bold text-white">৩. Rocket পেমেন্ট স্ট্যাটাস</span>
+                  {/* 3. Countdown Timer Settings (10-30 seconds) */}
+                  <div className="p-3.5 sm:p-4 rounded-xl bg-[#150c22] border border-amber-500/35 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+                          <Clock className="w-4 h-4 text-amber-400" />
+                          ৩. Countdown Timer Settings (১০–৩০ সেকেন্ড)
+                        </span>
+                        <span className="text-[10px] text-zinc-400 block mt-0.5">
+                          TrxID সাবমিট করার পর WhatsApp এ যাওয়ার আগে স্ক্রিনের উপরে এই কাউন্টডাউন দেখাবে (ডিফল্ট: ১৫ সেকেন্ড)।
+                        </span>
                       </div>
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-[#8c3494]/20 text-purple-200 font-semibold">
-                        Account: Personal (Send Money)
+                      <span className="px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-300 font-mono font-black text-sm">
+                        {paymentCountdownSeconds} সেকেন্ড
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[11px] text-zinc-300 mb-1 font-medium">
-                          Rocket প্রাপ্যতা স্ট্যাটাস:
-                        </label>
-                        <select
-                          value={rocketStatus}
-                          onChange={(e) => setRocketStatus(e.target.value as any)}
-                          className="w-full px-3 py-2 rounded-lg bg-black/60 border border-white/10 text-white text-xs font-semibold focus:outline-none focus:border-[#8c3494]"
-                        >
-                          <option value="Coming Soon">Coming Soon (ডিফল্ট - বন্ধ থাকবে)</option>
-                          <option value="Enabled">Enabled (সচল - গ্রাহকরা ব্যবহার করতে পারবে)</option>
-                          <option value="Disabled">Disabled (সম্পূর্ণ নিষ্ক্রিয়)</option>
-                        </select>
-                        <span className="text-[10px] text-zinc-400 mt-1 block">
-                          {rocketStatus === 'Enabled' 
-                            ? '✓ গ্রাহকরা চেকআউটে Rocket নির্বাচন করতে পারবেন।' 
-                            : '⚠ গ্রাহকদের জন্য Rocket অপশনটি ডিসেবল ও Coming Soon থাকবে।'}
-                        </span>
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] text-zinc-300 mb-1 font-medium">
-                          Rocket নম্বর (যদি সচল করা হয়):
-                        </label>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                      <input
+                        type="range"
+                        min={10}
+                        max={30}
+                        step={1}
+                        value={paymentCountdownSeconds}
+                        onChange={(e) => setPaymentCountdownSeconds(clampCountdownSeconds(e.target.value))}
+                        className="flex-1 accent-[#ff2a85] cursor-pointer"
+                      />
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {[10, 15, 20, 25, 30].map((sec) => (
+                          <button
+                            key={sec}
+                            type="button"
+                            onClick={() => setPaymentCountdownSeconds(sec)}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-bold font-mono cursor-pointer transition-colors ${
+                              paymentCountdownSeconds === sec
+                                ? 'bg-[#ff2a85] text-white'
+                                : 'bg-white/5 text-zinc-300 hover:bg-white/10 border border-white/10'
+                            }`}
+                          >
+                            {sec}s
+                          </button>
+                        ))}
                         <input
-                          type="text"
-                          value={rocket}
-                          disabled={rocketStatus !== 'Enabled'}
-                          onChange={(e) => setRocket(e.target.value)}
-                          placeholder="019xxxxxxxx"
-                          className="w-full px-3.5 py-2 rounded-lg bg-black/60 border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-[#8c3494] disabled:opacity-40"
+                          type="number"
+                          min={10}
+                          max={30}
+                          value={paymentCountdownSeconds}
+                          onChange={(e) => {
+                            const raw = Number(e.target.value);
+                            if (Number.isFinite(raw)) {
+                              setPaymentCountdownSeconds(Math.min(30, Math.max(10, raw)));
+                            }
+                          }}
+                          className="w-16 px-2 py-1 rounded-lg bg-black/60 border border-white/15 text-white font-mono text-xs text-center focus:outline-none focus:border-amber-400"
                         />
                       </div>
                     </div>
                   </div>
 
-                  {/* 4. Payment Instructions (Requirement 5 & 6) */}
-                  <div className="pt-2">
-                    <label className="block text-xs font-bold text-white mb-1.5 flex items-center gap-1.5">
-                      <span>৪. চেকআউট পেজের পেমেন্ট নির্দেশনাবলী (৬টি ধাপ):</span>
+                  {/* 4. Payment Instructions Edit */}
+                  <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 space-y-2">
+                    <label className="block text-xs font-bold text-white">
+                      ৪. Payment Instructions Edit (পেমেন্ট নির্দেশনা — প্রতি লাইনে ১টি ধাপ):
                     </label>
                     <textarea
                       rows={5}
@@ -1629,12 +1670,267 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                         setPaymentInstructions(lines);
                       }}
                       className="w-full px-3 py-2.5 rounded-lg bg-black/60 border border-white/10 text-white text-xs leading-relaxed focus:outline-none focus:border-[#ff2a85]"
-                      placeholder="প্রতি লাইনে একটি করে ধাপ লিখুন..."
+                      placeholder="প্রতি লাইনে একটি করে নির্দেশনা লিখুন..."
                     />
-                    <span className="text-[10px] text-zinc-400 mt-1 block">
-                      * প্রতিটি লাইন চেকআউটে ১, ২, ৩... আকারে ক্রমান্বয়ে প্রদর্শিত হবে।
-                    </span>
                   </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSavingSettings}
+                    className="w-full py-3 rounded-xl font-bold text-white bg-gradient-to-r from-[#e2136e] to-[#ff2a85] hover:opacity-95 transition-opacity cursor-pointer shadow-[0_4px_20px_rgba(226,19,110,0.4)] flex items-center justify-center gap-2 disabled:opacity-60"
+                  >
+                    {isSavingSettings ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        <span>সেভ হচ্ছে...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Check className="w-4 h-4" />
+                        <span>পেমেন্ট সেটিংস সেভ করুন</span>
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                {/* 5. Transaction ID Records & 6. Customer Order Records & 7. Order Status (Pending / Verified / Rejected) */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-black/50 border border-white/10 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+                    <div>
+                      <h4 className="font-bold text-sm sm:text-base text-white flex items-center gap-2">
+                        <ShoppingBag className="w-4 h-4 text-amber-400" />
+                        <span>৫–৭. Transaction ID ও Customer Order Records</span>
+                      </h4>
+                      <p className="text-[11px] text-[#d8b4d8] mt-0.5">
+                        কোনো পেমেন্ট নিজে থেকে Verified হয় না। শুধুমাত্র অ্যাডমিন যাচাই করে Pending / Verified / Rejected সেট করবেন।
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRefreshOrders(false)}
+                      disabled={isRefreshingOrders}
+                      className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-zinc-200 font-semibold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingOrders ? 'animate-spin' : ''}`} />
+                      <span>রিফ্রেশ</span>
+                    </button>
+                  </div>
+
+                  {/* Transaction ID Records Quick Summary */}
+                  <div className="p-3 rounded-xl bg-[#140a1e] border border-white/10 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-pink-200">৫. সাম্প্রতিক Transaction ID (TrxID) রেকর্ডস:</span>
+                      <span className="text-[11px] text-zinc-400">মোট {orders.length}টি</span>
+                    </div>
+                    {orders.length === 0 ? (
+                      <p className="text-[11px] text-zinc-500">এখনো কোনো Transaction ID জমা হয়নি।</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                        {orders.slice(0, 12).map((ord) => (
+                          <button
+                            key={`trx-${ord.id}`}
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard?.writeText(ord.trxId);
+                              onShowToast(`TrxID (${ord.trxId}) কপি হয়েছে!`);
+                            }}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-mono cursor-pointer transition-colors ${
+                              ord.status === 'Verified'
+                                ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+                                : ord.status === 'Rejected'
+                                  ? 'bg-red-950/50 border-red-500/40 text-red-300'
+                                  : 'bg-amber-950/50 border-amber-500/40 text-amber-200'
+                            }`}
+                            title="TrxID কপি করতে ক্লিক করুন"
+                          >
+                            <span className="font-bold">{ord.trxId}</span>
+                            <span className="text-[10px] opacity-80">({ord.accountCode || 'ID'} · {ord.status})</span>
+                            <Copy className="w-3 h-3 opacity-75" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Filter & Search Bar */}
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <div className="relative flex-1">
+                      <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={orderSearchQuery}
+                        onChange={(e) => setOrderSearchQuery(e.target.value)}
+                        placeholder="TrxID বা আইডি কোড দিয়ে খুঁজুন..."
+                        className="w-full pl-8 pr-3 py-2 rounded-lg bg-black/50 border border-white/10 text-white text-xs focus:outline-none focus:border-[#ff2a85]"
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {(['all', 'Pending', 'Verified', 'Rejected'] as const).map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => setOrderStatusFilter(st)}
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors ${
+                            orderStatusFilter === st
+                              ? 'bg-[#ff2a85] text-white border-[#ff2a85]'
+                              : 'bg-black/40 text-zinc-300 border-white/10 hover:bg-white/5'
+                          }`}
+                        >
+                          {st === 'all' ? `সব (${orders.length})` : st}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* 6 & 7. Customer Order Records with Pending / Verified / Rejected Status Controls */}
+                  {filteredOrders.length === 0 ? (
+                    <div className="text-center py-8 text-zinc-400 text-xs">
+                      কোনো অর্ডার রেকর্ড পাওয়া যায়নি।
+                    </div>
+                  ) : (
+                    <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                      {filteredOrders.map((ord) => (
+                        <div
+                          key={ord.id}
+                          className="p-3.5 rounded-xl bg-black/50 border border-white/10 space-y-2.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="bg-[#ff2a85] text-white text-[11px] font-bold px-2 py-0.5 rounded">
+                                {ord.accountCode || ord.packageName || 'ORDER'}
+                              </span>
+                              <span className="text-xs font-bold text-white">{ord.price} ৳</span>
+                              <span className="text-[11px] font-mono text-pink-300">bKash Personal</span>
+                              {ord.couponCode && (
+                                <span className="bg-orange-500/20 text-orange-300 border border-orange-500/30 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                                  কুপন: {ord.couponCode}
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[10px] text-zinc-400">{ord.timestamp}</span>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-black/60 p-2.5 rounded-lg border border-white/5">
+                            <div>
+                              <span className="text-zinc-400 block text-[10px]">অর্ডার আইডি:</span>
+                              <strong className="font-mono text-white text-[11px]">{ord.id}</strong>
+                            </div>
+                            <div>
+                              <span className="text-zinc-400 block text-[10px]">Transaction ID (TrxID):</span>
+                              <strong className="font-mono text-amber-300">{ord.trxId}</strong>
+                            </div>
+                            <div>
+                              <span className="text-zinc-400 block text-[10px]">কাস্টমার / প্রেরক:</span>
+                              <strong className="text-zinc-200">{ord.customerName}{ord.senderNumber ? ` (${ord.senderNumber})` : ''}</strong>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold border ${
+                                ord.status === 'Verified'
+                                  ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                                  : ord.status === 'Rejected'
+                                    ? 'bg-red-950/60 border-red-500/40 text-red-300'
+                                    : 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+                              }`}
+                            >
+                              {ord.status === 'Verified' ? (
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                              ) : ord.status === 'Rejected' ? (
+                                <XCircle className="w-3.5 h-3.5" />
+                              ) : (
+                                <Clock className="w-3.5 h-3.5" />
+                              )}
+                              <span>Status: {ord.status}</span>
+                            </span>
+
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onUpdateOrderStatus(ord.id, 'Pending', adminToken);
+                                  onShowToast(`অর্ডার #${ord.id} -> Pending`);
+                                }}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors ${
+                                  ord.status === 'Pending'
+                                    ? 'bg-amber-500 text-black border-amber-400'
+                                    : 'bg-white/5 text-amber-300 border-amber-500/30 hover:bg-amber-950/60'
+                                }`}
+                              >
+                                Pending
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onUpdateOrderStatus(ord.id, 'Verified', adminToken);
+                                  onShowToast(`অর্ডার #${ord.id} -> Verified!`);
+                                }}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors ${
+                                  ord.status === 'Verified'
+                                    ? 'bg-emerald-500 text-black border-emerald-400'
+                                    : 'bg-white/5 text-emerald-300 border-emerald-500/30 hover:bg-emerald-950/60'
+                                }`}
+                              >
+                                Verified
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onUpdateOrderStatus(ord.id, 'Rejected', adminToken);
+                                  onShowToast(`অর্ডার #${ord.id} -> Rejected`);
+                                }}
+                                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors ${
+                                  ord.status === 'Rejected'
+                                    ? 'bg-red-500 text-white border-red-400'
+                                    : 'bg-white/5 text-red-300 border-red-500/30 hover:bg-red-950/60'
+                                }`}
+                              >
+                                Rejected
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* TAB: SITE SETTINGS (General, Popups, Pixel, Security PIN) */}
+            {activeTab === 'settings' && (
+              <div className="space-y-6">
+                <form onSubmit={handleSaveSettings} className="space-y-5">
+                {settingsFeedback && (
+                  <div
+                    className={`p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${
+                      settingsFeedback.type === 'success'
+                        ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-200'
+                        : 'bg-red-950/50 border-red-500/40 text-red-200'
+                    }`}
+                  >
+                    {settingsFeedback.type === 'success' ? (
+                      <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                    )}
+                    <span>{settingsFeedback.message}</span>
+                  </div>
+                )}
+
+                {/* Shortcut Notice linking to Payment Settings Tab */}
+                <div className="p-3.5 rounded-xl bg-[#e2136e]/10 border border-[#e2136e]/35 flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs text-pink-100">
+                    <strong>পেমেন্ট সেটিংস:</strong> bKash নম্বর (<span className="font-mono">{bkash}</span>), টাইমার (<span className="font-mono">{paymentCountdownSeconds}s</span>) ও TrxID রেকর্ড আলাদা ট্যাবে গুছিয়ে রাখা হয়েছে।
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('payment')}
+                    className="px-3 py-1.5 rounded-lg bg-[#e2136e] hover:bg-[#c80e5f] text-white text-xs font-bold cursor-pointer"
+                  >
+                    পেমেন্ট সেটিংসে যান
+                  </button>
                 </div>
 
                 {/* ================= GENERAL SITE SETTINGS SECTION ================= */}
@@ -2071,27 +2367,78 @@ export const AdminModal: React.FC<AdminModalProps> = ({
             </div>
           )}
 
-            {/* TAB: ORDERS LIST */}
+            {/* TAB: ORDERS & TRANSACTION ID RECORDS LIST */}
             {activeTab === 'orders' && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h4 className="font-bold text-sm text-white">গ্রাহকদের অর্ডার তালিকা:</h4>
-                  <span className="text-xs text-zinc-400">সর্বমোট: {orders.length}টি অর্ডার</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-bold text-sm text-white">গ্রাহকদের অর্ডার ও Transaction ID রেকর্ডস:</h4>
+                    <p className="text-[11px] text-[#d8b4d8]">
+                      মোট {orders.length}টি অর্ডার ({pendingOrdersCount}টি Pending) — অ্যাডমিন ম্যানুয়ালি যাচাই করে স্ট্যাটাস পরিবর্তন করবেন।
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleRefreshOrders(false)}
+                      disabled={isRefreshingOrders}
+                      className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-zinc-200 flex items-center gap-1 cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingOrders ? 'animate-spin' : ''}`} />
+                      <span>রিফ্রেশ</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('payment')}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#e2136e]/20 hover:bg-[#e2136e]/30 border border-[#e2136e]/40 text-xs text-pink-200 font-semibold cursor-pointer"
+                    >
+                      পেমেন্ট সেটিংস
+                    </button>
+                  </div>
                 </div>
 
-                {orders.length === 0 ? (
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={orderSearchQuery}
+                      onChange={(e) => setOrderSearchQuery(e.target.value)}
+                      placeholder="TrxID বা আইডি কোড দিয়ে খুঁজুন..."
+                      className="w-full pl-8 pr-3 py-2 rounded-lg bg-black/50 border border-white/10 text-white text-xs focus:outline-none focus:border-[#ff2a85]"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {(['all', 'Pending', 'Verified', 'Rejected'] as const).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => setOrderStatusFilter(st)}
+                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors ${
+                          orderStatusFilter === st
+                            ? 'bg-[#ff2a85] text-white border-[#ff2a85]'
+                            : 'bg-black/40 text-zinc-300 border-white/10 hover:bg-white/5'
+                        }`}
+                      >
+                        {st === 'all' ? `সব (${orders.length})` : st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {filteredOrders.length === 0 ? (
                   <div className="text-center py-10 text-zinc-400 text-xs">
-                    এখনো কোনো অর্ডার আসেনি। গ্রাহকরা Buy Now চেপে অর্ডার সাবমিট করলে এখানে রিয়েল-টাইম দেখা যাবে।
+                    এখনো কোনো অর্ডার আসেনি অথবা এই ফিল্টারে কোনো অর্ডার নেই।
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {orders.map((ord) => (
+                    {filteredOrders.map((ord) => (
                       <div
                         key={ord.id}
                         className="p-3.5 rounded-xl bg-black/40 border border-white/10 space-y-2.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             {ord.type === 'diamond_topup' ? (
                               <span className="bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-[11px] font-bold px-2 py-0.5 rounded flex items-center gap-1 shadow-sm">
                                 <Gem className="w-3 h-3" />
@@ -2105,8 +2452,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                             <span className="text-sm font-bold text-white">{ord.customerName}</span>
                             <span className="text-xs text-pink-200">({ord.price} ৳)</span>
                             {ord.couponCode && (
-                              <span className="bg-orange-500/20 text-orange-300 border border-orange-500/30 text-[10px] font-bold px-1.5 py-0.2 rounded">
-                                🎁 কুপন: {ord.couponCode} (-{ord.discountAmount || 100}৳)
+                              <span className="bg-orange-500/20 text-orange-300 border border-orange-500/30 text-[10px] font-bold px-1.5 py-0.5 rounded">
+                                কুপন: {ord.couponCode} (-{ord.discountAmount || 100}৳)
                               </span>
                             )}
                           </div>
@@ -2115,7 +2462,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
                         {ord.playerUid && (
                           <div className="text-xs bg-cyan-950/40 border border-cyan-500/30 px-3 py-1.5 rounded-lg text-cyan-200 flex flex-wrap items-center justify-between gap-2">
-                            <span>🎮 প্লেয়ার UID: <strong className="font-mono text-white tracking-wider">{ord.playerUid}</strong></span>
+                            <span>প্লেয়ার UID: <strong className="font-mono text-white tracking-wider">{ord.playerUid}</strong></span>
                             {ord.playerName && <span>নাম: <strong className="text-white">{ord.playerName}</strong></span>}
                           </div>
                         )}
@@ -2123,48 +2470,86 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-black/50 p-2.5 rounded-lg border border-white/5">
                           <div>
                             <span className="text-zinc-400 block text-[10px]">পেমেন্ট মাধ্যম:</span>
-                            <strong className="text-pink-300">{ord.method}</strong>
+                            <strong className="text-pink-300">bKash Personal (Send Money)</strong>
                           </div>
                           <div>
-                            <span className="text-zinc-400 block text-[10px]">প্রেরক নম্বর:</span>
-                            <strong className="font-mono text-white">{ord.senderNumber}</strong>
+                            <span className="text-zinc-400 block text-[10px]">অর্ডার / প্রেরক:</span>
+                            <strong className="font-mono text-white">{ord.senderNumber || ord.id}</strong>
                           </div>
                           <div>
-                            <span className="text-zinc-400 block text-[10px]">TrxID:</span>
-                            <strong className="font-mono text-emerald-400">{ord.trxId}</strong>
+                            <span className="text-zinc-400 block text-[10px]">Transaction ID (TrxID):</span>
+                            <strong className="font-mono text-amber-300">{ord.trxId}</strong>
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between pt-1">
-                          <span className={`text-[11px] font-semibold ${
-                            ord.status === 'Completed' ? 'text-emerald-400' : 'text-amber-400'
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
+                            ord.status === 'Verified'
+                              ? 'text-emerald-400'
+                              : ord.status === 'Rejected'
+                                ? 'text-red-400'
+                                : 'text-amber-400'
                           }`}>
-                            স্ট্যাটাস: {ord.status === 'Completed' ? '✓ ডেলিভারি সম্পন্ন' : 'অপেক্ষমান (Pending)'}
+                            স্ট্যাটাস: {ord.status}
                           </span>
 
-                          <div className="flex items-center gap-2">
-                            {ord.status !== 'Completed' && (
-                              <button
-                                onClick={() => {
-                                  onUpdateOrderStatus(ord.id, 'Completed');
-                                  onShowToast(`অর্ডার #${ord.id} সম্পন্ন হিসেবে চিহ্নিত করা হয়েছে!`);
-                                }}
-                                className="px-2.5 py-1 text-xs font-semibold rounded bg-emerald-950 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-900 cursor-pointer flex items-center gap-1"
-                              >
-                                <Check className="w-3 h-3" />
-                                <span>Complete</span>
-                              </button>
-                            )}
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onUpdateOrderStatus(ord.id, 'Pending', adminToken);
+                                onShowToast(`অর্ডার #${ord.id} Pending হিসেবে আপডেট হয়েছে।`);
+                              }}
+                              className={`px-2.5 py-1 text-xs font-semibold rounded border cursor-pointer ${
+                                ord.status === 'Pending'
+                                  ? 'bg-amber-500 text-black border-amber-400'
+                                  : 'bg-amber-950/50 text-amber-300 border-amber-500/30 hover:bg-amber-900/60'
+                              }`}
+                            >
+                              Pending
+                            </button>
 
                             <button
+                              type="button"
                               onClick={() => {
-                                const info = `নাম: ${ord.customerName}, কোড: ${ord.accountCode}, TrxID: ${ord.trxId}, প্রেরক: ${ord.senderNumber}`;
-                                navigator.clipboard.writeText(info);
+                                onUpdateOrderStatus(ord.id, 'Verified', adminToken);
+                                onShowToast(`অর্ডার #${ord.id} Verified হিসেবে চিহ্নিত করা হয়েছে!`);
+                              }}
+                              className={`px-2.5 py-1 text-xs font-semibold rounded border cursor-pointer flex items-center gap-1 ${
+                                ord.status === 'Verified'
+                                  ? 'bg-emerald-500 text-black border-emerald-400'
+                                  : 'bg-emerald-950 text-emerald-300 border-emerald-500/30 hover:bg-emerald-900'
+                              }`}
+                            >
+                              <Check className="w-3 h-3" />
+                              <span>Verified</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onUpdateOrderStatus(ord.id, 'Rejected', adminToken);
+                                onShowToast(`অর্ডার #${ord.id} Rejected হিসেবে চিহ্নিত করা হয়েছে।`);
+                              }}
+                              className={`px-2.5 py-1 text-xs font-semibold rounded border cursor-pointer ${
+                                ord.status === 'Rejected'
+                                  ? 'bg-red-500 text-white border-red-400'
+                                  : 'bg-red-950/60 text-red-300 border-red-500/30 hover:bg-red-900'
+                              }`}
+                            >
+                              Rejected
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const info = `কোড: ${ord.accountCode || ord.packageName}, TrxID: ${ord.trxId}, মূল্য: ${ord.price}৳, স্ট্যাটাস: ${ord.status}`;
+                                navigator.clipboard?.writeText(info);
                                 onShowToast('অর্ডার তথ্য কপি হয়েছে!');
                               }}
                               className="px-2.5 py-1 text-xs rounded bg-white/5 hover:bg-white/10 text-white border border-white/10 cursor-pointer"
                             >
-                              কপি তথ্য
+                              কপি
                             </button>
                           </div>
                         </div>

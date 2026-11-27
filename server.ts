@@ -20,6 +20,7 @@ const PORT = (!isNaN(cliPort) && cliPort > 0)
 app.use(express.json());
 
 const SETTINGS_FILE_PATH = path.join(__dirname, 'src', 'data', 'payment-settings.json');
+const ORDERS_FILE_PATH = path.join(__dirname, 'src', 'data', 'orders.json');
 const CREDENTIALS_FILE_PATH = path.join(__dirname, 'src', 'data', '.admin-credentials.json');
 const TOPUP_PACKAGES_FILE_PATH = path.join(__dirname, 'src', 'data', 'topup-packages.json');
 const AI_KB_FILE_PATH = path.join(__dirname, 'src', 'data', 'ai-knowledge.json');
@@ -28,21 +29,22 @@ const DEFAULT_PAYMENT_SETTINGS = {
   bkash: '01312452160',
   bkashType: 'Personal',
   bkashMethod: 'Send Money',
-  nagad: '01722782496',
-  nagadType: 'Personal',
-  nagadMethod: 'Send Money',
-  rocket: '019XXXXXXXX',
-  rocketType: 'Personal',
-  rocketStatus: 'Coming Soon', // 'Coming Soon' | 'Enabled' | 'Disabled'
+  whatsappNumber: '01722782496',
+  paymentCountdownSeconds: 15,
   paymentInstructions: [
-    'উপলব্ধ পেমেন্ট মেথড (bKash অথবা Nagad) নির্বাচন করুন।',
-    'প্রদর্শিত নম্বরের পাশের "Copy Number" বাটনে চাপ দিয়ে নম্বরটি কপি করুন।',
-    'আপনার bKash বা Nagad মোবাইল ফিন্যান্সিয়াল সার্ভিস অ্যাপ ওপেন করুন।',
-    'Send Money অপশন ব্যবহার করে নির্ধারিত পরিমাণ টাকা ওই নম্বরে পাঠান।',
-    'টাকা পাঠানোর পর প্রাপ্ত ট্রানজেকশন আইডি (TrxID) ফর্মে সঠিকভাবে লিখুন।',
-    'সব তথ্য যাচাই করে "অর্ডার কনফার্ম করুন" বাটনে চাপ দিয়ে সাবমিট সম্পন্ন করুন।'
+    'প্রদর্শিত অফিসিয়াল bKash Personal নম্বরের পাশের "Copy Number" বাটনে চাপ দিয়ে নম্বরটি কপি করুন।',
+    'আপনার bKash অ্যাপ ওপেন করে "Send Money" অপশন ব্যবহার করে নির্ধারিত টাকা পাঠান।',
+    'টাকা পাঠানোর পর প্রাপ্ত Transaction ID (TrxID) ইনপুট বক্সে সঠিকভাবে লিখে সাবমিট করুন।',
+    'সাবমিট করার পর কাউন্টডাউন টাইমার শেষ হওয়া পর্যন্ত অপেক্ষা করুন—স্বয়ংক্রিয়ভাবে WhatsApp ওপেন হবে।',
+    'WhatsApp-এ অ্যাডমিনের সাথে যোগাযোগ ও যাচাই সম্পন্ন হওয়ার পরই অ্যাকাউন্ট হস্তান্তর করা হবে।'
   ]
 };
+
+function clampCountdownSeconds(val: unknown): number {
+  const num = Math.round(Number(val));
+  if (!Number.isFinite(num)) return 15;
+  return Math.min(30, Math.max(10, num));
+}
 
 // Rate limiting & Session security state
 interface RateLimitEntry {
@@ -131,6 +133,43 @@ function savePaymentSettings(settings: any) {
     return true;
   } catch (err) {
     console.error('Error writing payment settings file:', err);
+    return false;
+  }
+}
+
+// Helper to normalize legacy order status to Pending | Verified | Rejected
+function normalizeOrderStatus(status: unknown): 'Pending' | 'Verified' | 'Rejected' {
+  if (status === 'Verified' || status === 'Completed') return 'Verified';
+  if (status === 'Rejected' || status === 'Cancelled') return 'Rejected';
+  return 'Pending';
+}
+
+// Helper to read stored customer orders & Transaction ID records
+function getStoredOrders(): any[] {
+  try {
+    if (fs.existsSync(ORDERS_FILE_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(ORDERS_FILE_PATH, 'utf-8'));
+      if (Array.isArray(parsed)) {
+        return parsed.map((o: any) => ({
+          ...o,
+          status: normalizeOrderStatus(o?.status)
+        }));
+      }
+    }
+  } catch (err) {
+    console.error('Error reading orders file:', err);
+  }
+  return [];
+}
+
+// Helper to save customer orders safely
+function saveStoredOrders(orders: any[]): boolean {
+  try {
+    fs.mkdirSync(path.dirname(ORDERS_FILE_PATH), { recursive: true });
+    fs.writeFileSync(ORDERS_FILE_PATH, JSON.stringify(orders.slice(0, 500), null, 2), 'utf-8');
+    return true;
+  } catch (err) {
+    console.error('Error writing orders file:', err);
     return false;
   }
 }
@@ -224,20 +263,82 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
 // PUBLIC APIS
 // ---------------------------------------------------------------------------
 
-// Public API: Get Payment Settings (For checkout page only)
-app.get('/api/payment-settings', (req: Request, res: Response) => {
+// Public API: Get Payment Settings (bKash Personal only + Countdown Timer + WhatsApp)
+app.get('/api/payment-settings', (_req: Request, res: Response) => {
   const settings = getStoredPaymentSettings();
   res.json({
-    bkash: settings.bkash,
-    bkashType: settings.bkashType || 'Personal',
-    bkashMethod: settings.bkashMethod || 'Send Money',
-    nagad: settings.nagad,
-    nagadType: settings.nagadType || 'Personal',
-    nagadMethod: settings.nagadMethod || 'Send Money',
-    rocketStatus: settings.rocketStatus || 'Coming Soon',
-    rocket: settings.rocketStatus === 'Enabled' ? settings.rocket : undefined,
-    rocketType: 'Personal',
-    paymentInstructions: settings.paymentInstructions || DEFAULT_PAYMENT_SETTINGS.paymentInstructions
+    bkash: settings.bkash || DEFAULT_PAYMENT_SETTINGS.bkash,
+    bkashType: 'Personal',
+    bkashMethod: 'Send Money',
+    whatsappNumber: settings.whatsappNumber || DEFAULT_PAYMENT_SETTINGS.whatsappNumber,
+    paymentCountdownSeconds: clampCountdownSeconds(settings.paymentCountdownSeconds),
+    paymentInstructions:
+      Array.isArray(settings.paymentInstructions) && settings.paymentInstructions.length > 0
+        ? settings.paymentInstructions
+        : DEFAULT_PAYMENT_SETTINGS.paymentInstructions
+  });
+});
+
+// Public API: Submit Transaction ID & Order Record (Strictly Pending — Never Auto-Approved)
+const orderSubmitBuckets = new Map<string, number[]>();
+
+app.post('/api/orders', (req: Request, res: Response) => {
+  const ip = getClientIp(req);
+  const now = Date.now();
+  const recent = (orderSubmitBuckets.get(ip) || []).filter((t) => now - t < 60_000);
+  if (recent.length >= 15) {
+    return res.status(429).json({
+      success: false,
+      error: 'অল্প সময়ে অনেকবার চেষ্টা করা হয়েছে। অনুগ্রহ করে একটু পর আবার চেষ্টা করুন।'
+    });
+  }
+  recent.push(now);
+  orderSubmitBuckets.set(ip, recent);
+
+  const body = req.body || {};
+  const cleanTrxId = String(body.trxId || '').trim().toUpperCase();
+  if (!cleanTrxId || cleanTrxId.length < 4 || cleanTrxId.length > 40 || !/^[A-Z0-9_-]+$/.test(cleanTrxId)) {
+    return res.status(400).json({
+      success: false,
+      error: 'সঠিক Transaction ID (TrxID) প্রদান করুন।'
+    });
+  }
+
+  const parsedPrice = Number(body.price);
+  if (!Number.isFinite(parsedPrice) || parsedPrice < 0 || parsedPrice > 1_000_000) {
+    return res.status(400).json({
+      success: false,
+      error: 'অকার্যকর অর্ডার মূল্য।'
+    });
+  }
+
+  const newOrder = {
+    id: typeof body.id === 'string' && body.id.trim() ? body.id.trim().slice(0, 60) : `order_${Date.now()}`,
+    type: body.type === 'diamond_topup' ? 'diamond_topup' : 'id_purchase',
+    accountId: typeof body.accountId === 'string' ? body.accountId.trim().slice(0, 60) : undefined,
+    accountCode: typeof body.accountCode === 'string' ? body.accountCode.trim().slice(0, 40) : 'ID',
+    packageId: typeof body.packageId === 'string' ? body.packageId.trim().slice(0, 60) : undefined,
+    packageName: typeof body.packageName === 'string' ? body.packageName.trim().slice(0, 80) : undefined,
+    playerUid: typeof body.playerUid === 'string' ? body.playerUid.trim().slice(0, 20) : undefined,
+    playerName: typeof body.playerName === 'string' ? body.playerName.trim().slice(0, 60) : undefined,
+    price: Math.round(parsedPrice),
+    customerName: typeof body.customerName === 'string' && body.customerName.trim() ? body.customerName.trim().slice(0, 60) : 'Customer',
+    senderNumber: typeof body.senderNumber === 'string' ? body.senderNumber.trim().slice(0, 20) : '',
+    method: 'bKash' as const,
+    trxId: cleanTrxId,
+    status: 'Pending' as const,
+    timestamp: typeof body.timestamp === 'string' && body.timestamp.trim() ? body.timestamp.trim().slice(0, 60) : new Date().toLocaleString('bn-BD'),
+    couponCode: typeof body.couponCode === 'string' ? body.couponCode.trim().slice(0, 20) : undefined,
+    discountAmount: typeof body.discountAmount === 'number' && Number.isFinite(body.discountAmount) ? Math.max(0, Math.round(body.discountAmount)) : undefined
+  };
+
+  const existing = getStoredOrders();
+  const deduped = [newOrder, ...existing.filter((o) => o.id !== newOrder.id)];
+  saveStoredOrders(deduped);
+
+  return res.status(201).json({
+    success: true,
+    order: newOrder
   });
 });
 
@@ -565,68 +666,122 @@ app.post('/api/admin/change-pin', requireAdminAuth, (req: Request, res: Response
 // ---------------------------------------------------------------------------
 
 // Admin API: Get Full Payment Settings (Authenticated)
-app.get('/api/admin/payment-settings', requireAdminAuth, (req: Request, res: Response) => {
+app.get('/api/admin/payment-settings', requireAdminAuth, (_req: Request, res: Response) => {
   const settings = getStoredPaymentSettings();
-  res.json({ success: true, settings });
+  res.json({
+    success: true,
+    settings: {
+      bkash: settings.bkash || DEFAULT_PAYMENT_SETTINGS.bkash,
+      bkashType: 'Personal',
+      bkashMethod: 'Send Money',
+      whatsappNumber: settings.whatsappNumber || DEFAULT_PAYMENT_SETTINGS.whatsappNumber,
+      paymentCountdownSeconds: clampCountdownSeconds(settings.paymentCountdownSeconds),
+      paymentInstructions:
+        Array.isArray(settings.paymentInstructions) && settings.paymentInstructions.length > 0
+          ? settings.paymentInstructions
+          : DEFAULT_PAYMENT_SETTINGS.paymentInstructions
+    }
+  });
 });
 
-// Admin API: Update Payment Settings (Authenticated & Validated)
+// Admin API: Update Payment Settings (Authenticated & Validated - bKash Personal only + Timer + WhatsApp)
 app.post('/api/admin/payment-settings', requireAdminAuth, (req: Request, res: Response) => {
-  const { bkash, nagad, rocket, rocketStatus, paymentInstructions } = req.body;
+  const { bkash, whatsappNumber, paymentCountdownSeconds, paymentInstructions } = req.body || {};
 
-  // Validate bKash number (11 digits, starts with 01)
   const phoneRegex = /^01[3-9]\d{8}$/;
   const cleanBkash = String(bkash || '').trim();
-  const cleanNagad = String(nagad || '').trim();
-  const cleanRocket = String(rocket || '').trim();
+  const cleanWhatsapp = String(whatsappNumber || getStoredPaymentSettings().whatsappNumber || DEFAULT_PAYMENT_SETTINGS.whatsappNumber).trim();
 
   if (!phoneRegex.test(cleanBkash)) {
-    return res.status(400).json({ 
-      error: 'অকার্যকর bKash নম্বর! সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01312452160)।' 
+    return res.status(400).json({
+      success: false,
+      error: 'অকার্যকর bKash নম্বর! সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01312452160)।'
     });
   }
 
-  if (!phoneRegex.test(cleanNagad)) {
-    return res.status(400).json({ 
-      error: 'অকার্যকর Nagad নম্বর! সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01722782496)।' 
+  if (!phoneRegex.test(cleanWhatsapp)) {
+    return res.status(400).json({
+      success: false,
+      error: 'অকার্যকর WhatsApp নম্বর! সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01722782496)।'
     });
   }
 
-  // Validate rocket status
-  const validRocketStatuses = ['Coming Soon', 'Enabled', 'Disabled'];
-  const cleanRocketStatus = validRocketStatuses.includes(rocketStatus) ? rocketStatus : 'Coming Soon';
-
-  if (cleanRocketStatus === 'Enabled' && cleanRocket && !phoneRegex.test(cleanRocket)) {
-    return res.status(400).json({ 
-      error: 'Rocket সচল করতে হলে সঠিক ১১ ডিজিটের নম্বর প্রদান করুন।' 
+  const parsedCountdown = Number(paymentCountdownSeconds);
+  if (!Number.isFinite(parsedCountdown) || parsedCountdown < 10 || parsedCountdown > 30) {
+    return res.status(400).json({
+      success: false,
+      error: 'কাউন্টডাউন টাইমার অবশ্যই ১০ থেকে ৩০ সেকেন্ডের মধ্যে হতে হবে।'
     });
   }
+  const cleanCountdown = Math.round(parsedCountdown);
+
+  const cleanInstructions = Array.isArray(paymentInstructions)
+    ? paymentInstructions.map((line: unknown) => String(line || '').trim()).filter(Boolean)
+    : [];
 
   const currentSettings = getStoredPaymentSettings();
   const updatedSettings = {
-    ...currentSettings,
     bkash: cleanBkash,
     bkashType: 'Personal',
     bkashMethod: 'Send Money',
-    nagad: cleanNagad,
-    nagadType: 'Personal',
-    nagadMethod: 'Send Money',
-    rocket: cleanRocket || currentSettings.rocket || '019XXXXXXXX',
-    rocketStatus: cleanRocketStatus,
-    paymentInstructions: Array.isArray(paymentInstructions) && paymentInstructions.length > 0 
-      ? paymentInstructions 
-      : currentSettings.paymentInstructions
+    whatsappNumber: cleanWhatsapp,
+    paymentCountdownSeconds: cleanCountdown,
+    paymentInstructions:
+      cleanInstructions.length > 0
+        ? cleanInstructions
+        : (currentSettings.paymentInstructions || DEFAULT_PAYMENT_SETTINGS.paymentInstructions)
   };
 
   const saved = savePaymentSettings(updatedSettings);
   if (!saved) {
-    return res.status(500).json({ error: 'পেমেন্ট সেটিংস সেভ করতে ব্যর্থ হয়েছে। সার্ভার স্টোরেজ চেক করুন।' });
+    return res.status(500).json({ success: false, error: 'পেমেন্ট সেটিংস সেভ করতে ব্যর্থ হয়েছে। সার্ভার স্টোরেজ চেক করুন।' });
   }
 
-  return res.json({ 
-    success: true, 
-    message: 'পেমেন্ট সেটিংস সফলভাবে সার্ভারে সংরক্ষিত হয়েছে!', 
-    settings: updatedSettings 
+  return res.json({
+    success: true,
+    message: 'পেমেন্ট সেটিংস সফলভাবে সার্ভারে সংরক্ষিত হয়েছে!',
+    settings: updatedSettings
+  });
+});
+
+// Admin API: Get All Orders & Transaction ID Records (Authenticated)
+app.get('/api/admin/orders', requireAdminAuth, (_req: Request, res: Response) => {
+  const orders = getStoredOrders();
+  return res.json({ success: true, orders });
+});
+
+// Admin API: Update Order Status (Pending / Verified / Rejected) — Admin Only
+app.patch('/api/admin/orders/:id', requireAdminAuth, (req: Request, res: Response) => {
+  const orderId = String(req.params.id || '').trim();
+  const { status } = req.body || {};
+
+  if (!orderId) {
+    return res.status(400).json({ success: false, error: 'অর্ডার আইডি আবশ্যক।' });
+  }
+
+  if (status !== 'Pending' && status !== 'Verified' && status !== 'Rejected') {
+    return res.status(400).json({
+      success: false,
+      error: 'অকার্যকর অর্ডার স্ট্যাটাস! শুধুমাত্র Pending, Verified অথবা Rejected গ্রহণযোগ্য।'
+    });
+  }
+
+  const orders = getStoredOrders();
+  const idx = orders.findIndex((o) => o.id === orderId);
+  if (idx === -1) {
+    return res.status(404).json({ success: false, error: 'অর্ডারটি সার্ভারে পাওয়া যায়নি।' });
+  }
+
+  orders[idx] = {
+    ...orders[idx],
+    status
+  };
+  saveStoredOrders(orders);
+
+  return res.json({
+    success: true,
+    order: orders[idx],
+    message: `অর্ডার স্ট্যাটাস '${status}' হিসেবে আপডেট করা হয়েছে।`
   });
 });
 
@@ -717,7 +872,7 @@ app.post('/api/ai-chat', async (req: Request, res: Response) => {
   const mergedContext = {
     ...(siteContext && typeof siteContext === 'object' ? siteContext : {}),
     bkash: paymentSettings.bkash || siteContext?.bkash,
-    nagad: paymentSettings.nagad || siteContext?.nagad,
+    whatsappNumber: paymentSettings.whatsappNumber || siteContext?.whatsappNumber,
   };
 
   const result = await generateAssistantReply({

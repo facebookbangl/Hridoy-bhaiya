@@ -188,7 +188,6 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
           siteContext: {
             whatsappNumber: settings.whatsappNumber,
             bkash: settings.bkash,
-            nagad: settings.nagad,
             facebookPageUrl: settings.facebookPageUrl,
             availableCount,
             minPrice,

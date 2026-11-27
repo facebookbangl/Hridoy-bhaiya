@@ -68,8 +68,7 @@ function sanitizeSiteContext(ctx?: LiveSiteContext | null): LiveSiteContext {
 function buildSystemInstruction(kb: AIKnowledgeBase, site: LiveSiteContext): string {
   const liveNums: string[] = [];
   if (site.whatsappNumber) liveNums.push(`- অফিসিয়াল WhatsApp নম্বর: ${site.whatsappNumber}`);
-  if (site.bkash) liveNums.push(`- অনুমোদিত bKash Personal নম্বর: ${site.bkash} (শুধুমাত্র Send Money)`);
-  if (site.nagad) liveNums.push(`- অনুমোদিত Nagad Personal নম্বর: ${site.nagad} (শুধুমাত্র Send Money)`);
+  if (site.bkash) liveNums.push(`- একমাত্র অনুমোদিত bKash Personal নম্বর: ${site.bkash} (শুধুমাত্র Send Money)`);
   if (site.facebookPageUrl) liveNums.push(`- অফিসিয়াল Facebook পেজ: ${site.facebookPageUrl}`);
   if (typeof site.availableCount === 'number' && site.availableCount > 0) {
     const priceRangeText =

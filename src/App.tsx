@@ -59,17 +59,33 @@ export default function App() {
         if (!saved.facebookPageUrl) {
           saved.facebookPageUrl = initialSiteSettings.facebookPageUrl;
         }
-        // Ensure latest Nagad number 01722782496 is applied
-        if (!saved.nagad || saved.nagad === '01869910404') {
-          saved.nagad = '01722782496';
+
+        // Clamp countdown timer strictly between 10 and 30 seconds (default 15s)
+        const rawTimer = Math.round(Number(saved.paymentCountdownSeconds));
+        saved.paymentCountdownSeconds = Number.isFinite(rawTimer)
+          ? Math.min(30, Math.max(10, rawTimer))
+          : 15;
+
+        // Migrate legacy Nagad/Rocket notice & instructions to bKash-only instructions without losing custom bKash/WhatsApp numbers
+        if (typeof saved.noticeText === 'string' && /(nagad|নগদ|rocket|রকেট)/i.test(saved.noticeText)) {
+          saved.noticeText = initialSiteSettings.noticeText;
         }
-        // Ensure diamond top-up and automatic popups are turned off
+        if (
+          Array.isArray(saved.paymentInstructions) &&
+          saved.paymentInstructions.some((line: unknown) => /(nagad|নগদ|rocket|রকেট)/i.test(String(line)))
+        ) {
+          saved.paymentInstructions = initialSiteSettings.paymentInstructions;
+        }
+
+        // Ensure diamond top-up and automatic popups stay as configured
         saved.diamondTopUpEnabled = false;
         saved.welcomePopupEnabled = false;
         saved.youtubePopupEnabled = false;
         const mergedSettings: SiteSettings = { 
           ...initialSiteSettings, 
-          ...saved, 
+          ...saved,
+          bkashType: 'Personal',
+          bkashMethod: 'Send Money',
           diamondTopUpEnabled: false,
           welcomePopupEnabled: false,
           youtubePopupEnabled: false
@@ -172,8 +188,21 @@ export default function App() {
 
   const [orders, setOrders] = useState<Order[]>(() => {
     try {
-      const saved = safeGetJSON<Order[]>('zp_orders', null as any);
-      if (saved && Array.isArray(saved)) return saved;
+      const saved = safeGetJSON<any[]>('zp_orders', null as any);
+      if (saved && Array.isArray(saved)) {
+        return saved
+          .filter((o) => o && typeof o === 'object' && o.id)
+          .map((o) => ({
+            ...o,
+            method: 'bKash' as const,
+            status:
+              o.status === 'Verified' || o.status === 'Completed'
+                ? ('Verified' as const)
+                : o.status === 'Rejected' || o.status === 'Cancelled'
+                  ? ('Rejected' as const)
+                  : ('Pending' as const),
+          }));
+      }
     } catch (e) {
       console.warn('Error reading saved orders, using defaults:', e);
     }
@@ -246,16 +275,15 @@ export default function App() {
       })
       .then((data) => {
         if (!data || typeof data !== 'object') return;
+        const rawTimer = Math.round(Number(data.paymentCountdownSeconds));
+        const clampedTimer = Number.isFinite(rawTimer) ? Math.min(30, Math.max(10, rawTimer)) : undefined;
         setSettings((prev) => ({
           ...prev,
           bkash: data.bkash || prev.bkash,
-          bkashType: data.bkashType || 'Personal',
-          bkashMethod: data.bkashMethod || 'Send Money',
-          nagad: data.nagad || prev.nagad,
-          nagadType: data.nagadType || 'Personal',
-          nagadMethod: data.nagadMethod || 'Send Money',
-          rocket: data.rocket || prev.rocket,
-          rocketStatus: data.rocketStatus || prev.rocketStatus || 'Coming Soon',
+          bkashType: 'Personal',
+          bkashMethod: 'Send Money',
+          whatsappNumber: data.whatsappNumber || prev.whatsappNumber,
+          paymentCountdownSeconds: clampedTimer ?? prev.paymentCountdownSeconds ?? 15,
           paymentInstructions: Array.isArray(data.paymentInstructions) ? data.paymentInstructions : prev.paymentInstructions
         }));
       })
@@ -485,7 +513,7 @@ export default function App() {
   // Dynamic SEO & Structured Data (JSON-LD) Synchronization
   useEffect(() => {
     const defaultTitle = "ZERO POINT FF - ১০০% ট্রাস্টেড ফ্রি ফায়ার আইডি শপ";
-    const defaultDesc = "বাংলাদেশের ১০০% ট্রাস্টেড ফ্রি ফায়ার আইডি শপ। ইনস্ট্যান্ট bKash/Nagad পেমেন্ট, দ্রুত ডেলিভারি ও সরাসরি হোয়াটসঅ্যাপ ডিল।";
+    const defaultDesc = "বাংলাদেশের ১০০% ট্রাস্টেড ফ্রি ফায়ার আইডি শপ। bKash Personal (Send Money) পেমেন্ট, দ্রুত ডেলিভারি ও সরাসরি হোয়াটসঅ্যাপ ডিল।";
     const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://zeropointff.com';
 
     let pageTitle = defaultTitle;
@@ -823,13 +851,51 @@ export default function App() {
   };
 
   const handleOrderSuccess = (newOrder: Order) => {
-    setOrders([newOrder, ...orders]);
+    const normalizedOrder: Order = {
+      ...newOrder,
+      method: 'bKash',
+      status: 'Pending',
+    };
+    setOrders((prev) => [normalizedOrder, ...prev.filter((o) => o.id !== normalizedOrder.id)]);
+
+    // Persist to Express backend cleanly (non-blocking for static fallback compatibility)
+    fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(normalizedOrder),
+    }).catch(() => {});
   };
 
-  const handleUpdateOrderStatus = (orderId: string, status: Order['status']) => {
-    setOrders(
-      orders.map((o) => (o.id === orderId ? { ...o, status } : o))
+  const handleUpdateOrderStatus = (orderId: string, status: Order['status'], adminToken?: string) => {
+    setOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, status } : o))
     );
+
+    if (adminToken) {
+      fetch(`/api/admin/orders/${encodeURIComponent(orderId)}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status }),
+      }).catch(() => {});
+    }
+  };
+
+  const handleSyncServerOrders = (serverOrders: Order[]) => {
+    setOrders((prev) => {
+      const merged = new Map<string, Order>();
+      serverOrders.forEach((ord) => {
+        if (ord && ord.id) merged.set(ord.id, ord);
+      });
+      prev.forEach((ord) => {
+        if (ord && ord.id && !merged.has(ord.id)) {
+          merged.set(ord.id, ord);
+        }
+      });
+      return Array.from(merged.values());
+    });
   };
 
   return (
@@ -1414,6 +1480,7 @@ export default function App() {
           onDeleteReview={handleDeleteReview}
           orders={orders}
           onUpdateOrderStatus={handleUpdateOrderStatus}
+          onSyncServerOrders={handleSyncServerOrders}
           onShowToast={showToast}
           onPreviewWelcomePopup={() => setIsWelcomePopupOpen(true)}
           onPreviewYouTubePopup={() => setIsYouTubePopupOpen(true)}

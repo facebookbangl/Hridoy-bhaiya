@@ -1,7 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   X, Gem, Check, Copy, CheckCircle2, AlertCircle, ShieldCheck, 
-  Sparkles, Ticket, Zap, ArrowRight, UserCheck, Loader2, Smartphone
+  Sparkles, Ticket, Zap, ArrowRight, UserCheck, Loader2, Smartphone, Clock, MessageCircle
 } from 'lucide-react';
 import { SiteSettings, TopUpCategory, TopUpPackage, Order } from '../types';
 import { formatWhatsAppUrl } from '../utils/whatsapp';
@@ -13,6 +13,12 @@ interface DiamondTopUpModalProps {
   packages: TopUpPackage[];
   onOrderSuccess: (order: Order) => void;
   onShowToast: (msg: string) => void;
+}
+
+function clampCountdown(val: unknown): number {
+  const num = Math.round(Number(val));
+  if (!Number.isFinite(num)) return 15;
+  return Math.min(30, Math.max(10, num));
 }
 
 export const DiamondTopUpModal: React.FC<DiamondTopUpModalProps> = ({
@@ -33,13 +39,41 @@ export const DiamondTopUpModal: React.FC<DiamondTopUpModalProps> = ({
     message?: string;
   }>({ status: 'idle' });
 
-  // Payment method selection
-  const [paymentMethod, setPaymentMethod] = useState<'bKash' | 'Nagad' | 'Rocket'>('bKash');
+  // Single bKash Personal payment method
   const [customerName, setCustomerName] = useState('');
   const [senderNumber, setSenderNumber] = useState('');
   const [trxId, setTrxId] = useState('');
   const [copiedNumber, setCopiedNumber] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Countdown + WhatsApp redirect state
+  const configuredCountdown = clampCountdown(settings.paymentCountdownSeconds);
+  const [step, setStep] = useState<'form' | 'countdown' | 'redirecting'>('form');
+  const [secondsLeft, setSecondsLeft] = useState<number>(configuredCountdown);
+  const [redirectUrl, setRedirectUrl] = useState<string>('');
+  const [submittedTrxId, setSubmittedTrxId] = useState<string>('');
+  const waAnchorRef = useRef<HTMLAnchorElement | null>(null);
+
+  useEffect(() => {
+    if (step !== 'countdown') return;
+    if (secondsLeft <= 0) {
+      setStep('redirecting');
+      if (redirectUrl) {
+        try {
+          if (typeof window !== 'undefined' && window.self === window.top) {
+            window.location.href = redirectUrl;
+          } else if (waAnchorRef.current) {
+            waAnchorRef.current.click();
+          }
+        } catch {}
+      }
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setSecondsLeft((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [step, secondsLeft, redirectUrl]);
 
   // Filter packages by current category
   const categoryPackages = useMemo(() => {
@@ -53,23 +87,30 @@ export const DiamondTopUpModal: React.FC<DiamondTopUpModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Active payment details
   const currentPayment = {
-    method: paymentMethod,
-    number: paymentMethod === 'bKash' 
-      ? (settings.bkash || '01312452160') 
-      : paymentMethod === 'Nagad' 
-        ? (settings.nagad || '01722782496') 
-        : (settings.rocket || '019XXXXXXXX'),
+    method: 'bKash' as const,
+    number: settings.bkash || '01312452160',
     type: 'Personal',
-    methodName: 'Send Money'
+    methodName: 'Send Money',
   };
 
   const handleCopyNumber = (num: string) => {
     try {
-      navigator.clipboard.writeText(num);
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(num);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = num;
+        el.setAttribute('readonly', '');
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
       setCopiedNumber(true);
-      onShowToast(`${paymentMethod} নম্বর কপি করা হয়েছে!`);
+      onShowToast('bKash Personal নম্বর কপি করা হয়েছে!');
       setTimeout(() => setCopiedNumber(false), 2000);
     } catch {
       onShowToast('নম্বর কপি করতে ব্যর্থ হয়েছে। ম্যানুয়ালি কপি করুন।');
@@ -117,16 +158,15 @@ export const DiamondTopUpModal: React.FC<DiamondTopUpModalProps> = ({
       console.warn('Player lookup check network fallback:', err);
     }
 
-    // Truthful fallback: never fabricate a fake name
     setPlayerName('');
     setNameCheckResult({
       status: 'unavailable',
-      message: 'সার্ভার থেকে নাম স্বয়ংক্রিয়ভাবে পাওয়া যায়নি। আপনার UID সঠিক হলে নিশ্চিত হয়ে অর্ডার কনফার্ম করতে পারেন।'
+      message: 'সার্ভার থেকে নাম স্বয়ংক্রিয়ভাবে পাওয়া যায়নি। আপনার UID সঠিক হলে নিশ্চিত হয়ে অর্ডার সাবমিট করতে পারেন।'
     });
     setIsCheckingName(false);
   };
 
-  // Order Submission
+  // Order Submission (Saved as Pending — Admin verifies manually on WhatsApp)
   const handleConfirmOrder = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -147,15 +187,14 @@ export const DiamondTopUpModal: React.FC<DiamondTopUpModalProps> = ({
       return;
     }
 
-    const cleanTrx = trxId.trim();
-    if (!cleanTrx || cleanTrx.length < 6) {
+    const cleanTrx = trxId.trim().toUpperCase();
+    if (!cleanTrx || cleanTrx.length < 4) {
       onShowToast('সঠিক TrxID (Transaction ID) প্রদান করুন!');
       return;
     }
 
     setIsSubmitting(true);
 
-    // Verify price with backend if available
     let verifiedPrice = selectedPackage.price;
     try {
       const verifyRes = await fetch('/api/verify-topup-order', {
@@ -170,7 +209,7 @@ export const DiamondTopUpModal: React.FC<DiamondTopUpModalProps> = ({
         }
       }
     } catch {
-      // Netlify or offline fallback uses verified client price
+      // Static fallback uses package price
     }
 
     const orderId = `TOPUP-${Date.now().toString().slice(-6)}`;
@@ -180,10 +219,10 @@ export const DiamondTopUpModal: React.FC<DiamondTopUpModalProps> = ({
       accountId: selectedPackage.id,
       accountCode: selectedPackage.name,
       price: verifiedPrice,
-      method: paymentMethod,
+      method: 'bKash',
       customerName: customerName.trim() || 'সম্মানিত গেমার',
       senderNumber: cleanSender,
-      trxId: cleanTrx.toUpperCase(),
+      trxId: cleanTrx,
       status: 'Pending',
       timestamp: new Date().toISOString(),
       packageId: selectedPackage.id,
@@ -194,31 +233,28 @@ export const DiamondTopUpModal: React.FC<DiamondTopUpModalProps> = ({
 
     onOrderSuccess(newOrder);
 
-    // Build rich formatted receipt for WhatsApp
+    // Plain inquiry message for customer to manually send on WhatsApp (no auto payment approval claim)
     const waMessage = `আসসালামু আলাইকুম ZERO POINT FF,
-আমি একটি ফ্রি ফায়ার ডায়মন্ড টপ-আপ অর্ডার করেছি। নিচে বিস্তারিত দেওয়া হলো:
+আমি টপ-আপ অর্ডারের তথ্য যাচাইয়ের জন্য পাঠাচ্ছি:
 
-💎 প্যাকেজ: ${selectedPackage.name}
-💰 মূল্য: ${verifiedPrice} ৳ (রেফারেন্স মূল্য ${selectedPackage.referencePrice}৳ থেকে ${selectedPackage.discountTk}৳ সাশ্রয়)
-🎮 প্লেয়ার UID: ${cleanUid}${playerName ? `\n👤 গেম নাম: ${playerName}` : ''}
+অর্ডার আইডি: ${orderId}
+প্যাকেজ: ${selectedPackage.name}
+মূল্য: ${verifiedPrice} ৳
+প্লেয়ার UID: ${cleanUid}${playerName ? `\nগেম নাম: ${playerName}` : ''}
+পেমেন্ট মাধ্যম: bKash Personal (Send Money)
+প্রেরকের নম্বর: ${cleanSender}
+Transaction ID (TrxID): ${cleanTrx}
+অবস্থা: Pending (অ্যাডমিন যাচাইয়ের অপেক্ষায়)
 
-💳 পেমেন্ট মাধ্যম: ${paymentMethod} (Send Money)
-📱 প্রেরকের নম্বর: ${cleanSender}
-🔢 TrxID: ${cleanTrx.toUpperCase()}
-🔖 অর্ডার আইডি: ${orderId}
-📌 স্ট্যাটাস: Pending (যাচাইয়ের অপেক্ষায়)
-
-দয়া করে আমার পেমেন্ট ও ইউআইডি চেক করে ডায়মন্ড পাঠিয়ে দিন।`;
+দয়া করে আমার Transaction ID এবং UID যাচাই করে পরবর্তী নির্দেশনা দিন।`;
 
     const waUrl = formatWhatsAppUrl(settings.whatsappNumber, waMessage);
-
-    onShowToast('টপ-আপ অর্ডার সফলভাবে তৈরি হয়েছে! হোয়াটসঅ্যাপে পাঠানো হচ্ছে...');
-
-    setTimeout(() => {
-      setIsSubmitting(false);
-      window.location.href = waUrl;
-      onClose();
-    }, 700);
+    setSubmittedTrxId(cleanTrx);
+    setRedirectUrl(waUrl);
+    setSecondsLeft(configuredCountdown);
+    setIsSubmitting(false);
+    setStep('countdown');
+    onShowToast('Transaction ID সংরক্ষিত হয়েছে! অনুগ্রহ করে টাইমার শেষ হওয়া পর্যন্ত অপেক্ষা করুন।');
   };
 
   return (
@@ -482,187 +518,205 @@ export const DiamondTopUpModal: React.FC<DiamondTopUpModalProps> = ({
             )}
           </div>
 
-          {/* Payment Method Section (Using Store bKash / Nagad / Rocket) */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-[#11071c]/90 border border-white/10 space-y-4 shadow-lg">
-            <div className="flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-black text-white flex items-center gap-2">
-                <Smartphone className="w-4 h-4 text-[#ff2a85]" />
-                <span>পেমেন্ট মাধ্যম নির্বাচন করুন (Send Money)</span>
-              </span>
-              <span className="text-[11px] text-emerald-400 font-bold flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>১০০% নিরাপদ</span>
-              </span>
-            </div>
+          {/* Payment Method Section (bKash Personal Only - Send Money) */}
+          {step === 'form' ? (
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#11071c]/90 border border-white/10 space-y-4 shadow-lg">
+              <div className="flex items-center justify-between">
+                <span className="text-xs sm:text-sm font-black text-white flex items-center gap-2">
+                  <Smartphone className="w-4 h-4 text-[#e2136e]" />
+                  <span>পেমেন্ট মাধ্যম: bKash Personal (Send Money)</span>
+                </span>
+                <span className="text-[11px] text-amber-300 font-bold flex items-center gap-1">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>অ্যাডমিন যাচাইয়ের পর ডেলিভারি</span>
+                </span>
+              </div>
 
-            {/* Method Tabs */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('bKash')}
-                className={`py-2.5 px-3 rounded-xl border text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  paymentMethod === 'bKash'
-                    ? 'bg-[#d12053]/30 border-[#d12053] text-pink-300 shadow-[0_0_15px_rgba(209,32,83,0.5)] scale-[1.01]'
-                    : 'bg-white/5 border-white/10 text-zinc-400 hover:text-white'
-                }`}
-              >
-                <span>bKash (বিকাশ)</span>
-              </button>
+              {/* Single Active bKash Personal Badge */}
+              <div className="p-3 rounded-xl bg-[#d12053]/15 border border-[#e2136e]/50 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#e2136e] shrink-0" />
+                  <span className="text-xs font-black text-pink-200">bKash Personal</span>
+                </div>
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-black/50 text-pink-300 border border-[#e2136e]/30">
+                  শুধুমাত্র Send Money
+                </span>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => setPaymentMethod('Nagad')}
-                className={`py-2.5 px-3 rounded-xl border text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  paymentMethod === 'Nagad'
-                    ? 'bg-[#f7941d]/30 border-[#f7941d] text-orange-300 shadow-[0_0_15px_rgba(247,148,29,0.5)] scale-[1.01]'
-                    : 'bg-white/5 border-white/10 text-zinc-400 hover:text-white'
-                }`}
-              >
-                <span>Nagad (নগদ)</span>
-              </button>
+              {/* Display Number & One-Click Copy */}
+              <div className="p-4 rounded-xl bg-black/70 border border-white/15 flex items-center justify-between gap-3 shadow-inner">
+                <div>
+                  <div className="text-[10px] uppercase tracking-wider text-zinc-400 font-bold">
+                    {currentPayment.method} ({currentPayment.type} • {currentPayment.methodName}) নম্বর:
+                  </div>
+                  <div className="text-base sm:text-xl font-black font-mono text-white tracking-wider mt-0.5">
+                    {currentPayment.number}
+                  </div>
+                </div>
 
-              {settings.rocketStatus === 'Enabled' && (
                 <button
                   type="button"
-                  onClick={() => setPaymentMethod('Rocket')}
-                  className={`py-2.5 px-3 rounded-xl border text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                    paymentMethod === 'Rocket'
-                      ? 'bg-purple-600/30 border-purple-500 text-purple-300 shadow-[0_0_15px_rgba(168,85,247,0.5)] scale-[1.01]'
-                      : 'bg-white/5 border-white/10 text-zinc-400 hover:text-white'
-                  }`}
+                  onClick={() => handleCopyNumber(currentPayment.number)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#e2136e] hover:bg-[#c80e5f] text-white text-xs font-black transition-all cursor-pointer active:scale-95 shrink-0 shadow-sm"
                 >
-                  <span>Rocket (রকেট)</span>
-                </button>
-              )}
-            </div>
-
-            {/* Display Number & One-Click Copy */}
-            <div className="p-4 rounded-xl bg-black/70 border border-white/15 flex items-center justify-between gap-3 shadow-inner">
-              <div>
-                <div className="text-[10px] uppercase tracking-wider text-zinc-400 font-bold">
-                  {currentPayment.method} ({currentPayment.type} • {currentPayment.methodName}) নম্বর:
-                </div>
-                <div className="text-base sm:text-xl font-black font-mono text-white tracking-wider mt-0.5">
-                  {currentPayment.number}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => handleCopyNumber(currentPayment.number)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-[#ff2a85] text-white text-xs font-black transition-all cursor-pointer active:scale-95 shrink-0 shadow-sm"
-              >
-                {copiedNumber ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>কপি হয়েছে</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>Copy Number</span>
-                  </>
-                )}
-              </button>
-            </div>
-
-            {/* Form Fields: Sender Number & TrxID */}
-            <form onSubmit={handleConfirmOrder} className="space-y-3 pt-2">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs text-[#d8b4d8] mb-1 font-semibold">
-                    আপনার নাম (ঐচ্ছিক):
-                  </label>
-                  <input
-                    type="text"
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="যেমন: তানভীর"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/15 text-white text-xs placeholder:text-zinc-600 focus:outline-none focus:border-[#ff2a85]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs text-[#d8b4d8] mb-1 font-semibold">
-                    যে নম্বর থেকে টাকা পাঠিয়েছেন <span className="text-[#ff2a85]">*</span>:
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="tel"
-                    required
-                    value={senderNumber}
-                    onChange={(e) => setSenderNumber(e.target.value)}
-                    placeholder="01XXXXXXXXX"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/15 text-white font-mono text-xs placeholder:text-zinc-600 focus:outline-none focus:border-[#ff2a85]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs text-[#d8b4d8] mb-1 font-semibold">
-                  লেনদেনের TrxID (Transaction ID) <span className="text-[#ff2a85]">*</span>:
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={trxId}
-                  onChange={(e) => setTrxId(e.target.value.toUpperCase())}
-                  placeholder="যেমন: 9X8Y7Z6W"
-                  className="w-full px-4 py-2.5 rounded-xl bg-black/60 border border-white/15 text-white font-mono text-sm uppercase placeholder:text-zinc-600 focus:outline-none focus:border-[#ff2a85]"
-                />
-              </div>
-
-              {/* Order Summary & Submit Card */}
-              <div className="mt-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#1d0b2e] via-black to-[#130720] border-2 border-[#ff2a85]/40 space-y-3.5 shadow-xl">
-                <div className="flex items-center justify-between pb-2.5 border-b border-white/10 text-xs">
-                  <span className="text-zinc-400 font-medium">নির্বাচিত প্যাকেজ:</span>
-                  <span className="font-extrabold text-white flex items-center gap-1.5">
-                    <Gem className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>{selectedPackage?.name}</span>
-                  </span>
-                </div>
-
-                {playerUid && (
-                  <div className="flex items-center justify-between pb-2.5 border-b border-white/10 text-xs">
-                    <span className="text-zinc-400 font-medium">প্লেয়ার UID:</span>
-                    <span className="font-bold font-mono text-cyan-300">
-                      {playerUid} {playerName ? `(${playerName})` : ''}
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between text-sm sm:text-base pt-1">
-                  <span className="font-black text-white">মোট প্রদেয় মূল্য:</span>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl sm:text-3xl font-black text-[#ffe259] drop-shadow-[0_0_10px_rgba(255,226,89,0.4)]">
-                      {selectedPackage?.price} ৳
-                    </span>
-                    <span className="text-xs sm:text-sm text-zinc-500 line-through">
-                      {selectedPackage?.referencePrice} ৳
-                    </span>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting || !playerUid.trim() || !senderNumber.trim() || !trxId.trim()}
-                  className="w-full py-3.5 px-4 rounded-xl font-black text-sm sm:text-base text-white bg-gradient-to-r from-[#ff2a85] via-[#ff1475] to-purple-600 hover:from-[#ff1475] hover:to-purple-700 shadow-[0_0_30px_rgba(255,42,133,0.6)] transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed mt-2"
-                >
-                  {isSubmitting ? (
+                  {copiedNumber ? (
                     <>
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      <span>অর্ডার যাচাই ও প্রস্তুত হচ্ছে...</span>
+                      <Check className="w-3.5 h-3.5 text-emerald-300" />
+                      <span>কপি হয়েছে</span>
                     </>
                   ) : (
                     <>
-                      <span>টপ-আপ অর্ডার কনফার্ম করুন</span>
-                      <ArrowRight className="w-5 h-5" />
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy Number</span>
                     </>
                   )}
                 </button>
               </div>
-            </form>
-          </div>
+
+              {/* Form Fields: Sender Number & TrxID */}
+              <form onSubmit={handleConfirmOrder} className="space-y-3 pt-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-[#d8b4d8] mb-1 font-semibold">
+                      আপনার নাম (ঐচ্ছিক):
+                    </label>
+                    <input
+                      type="text"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="যেমন: তানভীর"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/15 text-white text-xs placeholder:text-zinc-600 focus:outline-none focus:border-[#ff2a85]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-[#d8b4d8] mb-1 font-semibold">
+                      যে bKash নম্বর থেকে Send Money করেছেন <span className="text-[#ff2a85]">*</span>:
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="tel"
+                      required
+                      value={senderNumber}
+                      onChange={(e) => setSenderNumber(e.target.value)}
+                      placeholder="01XXXXXXXXX"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-black/60 border border-white/15 text-white font-mono text-xs placeholder:text-zinc-600 focus:outline-none focus:border-[#ff2a85]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs text-[#d8b4d8] mb-1 font-semibold">
+                    লেনদেনের TrxID (Transaction ID) <span className="text-[#ff2a85]">*</span>:
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={trxId}
+                    onChange={(e) => setTrxId(e.target.value.toUpperCase())}
+                    placeholder="যেমন: 9X8Y7Z6W"
+                    className="w-full px-4 py-2.5 rounded-xl bg-black/60 border border-white/15 text-white font-mono text-sm uppercase placeholder:text-zinc-600 focus:outline-none focus:border-[#ff2a85]"
+                  />
+                </div>
+
+                {/* Order Summary & Submit Card */}
+                <div className="mt-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#1d0b2e] via-black to-[#130720] border-2 border-[#ff2a85]/40 space-y-3.5 shadow-xl">
+                  <div className="flex items-center justify-between pb-2.5 border-b border-white/10 text-xs">
+                    <span className="text-zinc-400 font-medium">নির্বাচিত প্যাকেজ:</span>
+                    <span className="font-extrabold text-white flex items-center gap-1.5">
+                      <Gem className="w-3.5 h-3.5 text-cyan-400" />
+                      <span>{selectedPackage?.name}</span>
+                    </span>
+                  </div>
+
+                  {playerUid && (
+                    <div className="flex items-center justify-between pb-2.5 border-b border-white/10 text-xs">
+                      <span className="text-zinc-400 font-medium">প্লেয়ার UID:</span>
+                      <span className="font-bold font-mono text-cyan-300">
+                        {playerUid} {playerName ? `(${playerName})` : ''}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between text-sm sm:text-base pt-1">
+                    <span className="font-black text-white">মোট প্রদেয় মূল্য:</span>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl sm:text-3xl font-black text-[#ffe259] drop-shadow-[0_0_10px_rgba(255,226,89,0.4)]">
+                        {selectedPackage?.price} ৳
+                      </span>
+                      <span className="text-xs sm:text-sm text-zinc-500 line-through">
+                        {selectedPackage?.referencePrice} ৳
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSubmitting || !playerUid.trim() || !senderNumber.trim() || !trxId.trim()}
+                    className="w-full py-3.5 px-4 rounded-xl font-black text-sm sm:text-base text-white bg-gradient-to-r from-[#e2136e] via-[#ff2a85] to-purple-600 hover:opacity-95 shadow-[0_0_30px_rgba(226,19,110,0.45)] transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-98 disabled:opacity-50 disabled:cursor-not-allowed mt-2"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        <span>Transaction ID সংরক্ষণ হচ্ছে...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Transaction ID সাবমিট করুন</span>
+                        <ArrowRight className="w-5 h-5" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          ) : (
+            <div className="p-5 sm:p-6 rounded-2xl bg-[#11071c]/95 border border-amber-500/40 space-y-4 text-center shadow-xl">
+              <div className="fixed top-2.5 left-1/2 -translate-x-1/2 z-[80] w-[calc(100%-1.5rem)] max-w-md pointer-events-none">
+                <div className="rounded-2xl bg-[#13091f]/95 border border-[#ff2a85]/60 px-4 py-2.5 shadow-2xl flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-amber-300 animate-pulse" />
+                    <span className="text-xs font-bold text-white">
+                      {step === 'countdown'
+                        ? 'অপেক্ষা করুন... WhatsApp এ পাঠানো হচ্ছে'
+                        : 'WhatsApp এ গিয়ে Send চাপুন'}
+                    </span>
+                  </div>
+                  <span className="font-mono font-black text-sm text-amber-300 px-2.5 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/40">
+                    {secondsLeft}s
+                  </span>
+                </div>
+              </div>
+
+              <div className="mx-auto w-20 h-20 rounded-full bg-amber-500/15 border-2 border-amber-400/60 flex flex-col items-center justify-center">
+                <span className="text-2xl font-black font-mono text-white">{secondsLeft}</span>
+                <span className="text-[10px] text-amber-300 font-bold">সেকেন্ড</span>
+              </div>
+
+              <div className="space-y-1.5">
+                <h4 className="text-base font-black text-white">
+                  {step === 'countdown'
+                    ? 'Transaction ID সংরক্ষিত হয়েছে — অনুগ্রহ করে অপেক্ষা করুন'
+                    : 'অ্যাডমিনের সাথে যোগাযোগ করুন'}
+                </h4>
+                <p className="text-xs text-[#d8b4d8] leading-relaxed">
+                  আপনার TrxID (<strong className="font-mono text-amber-300">{submittedTrxId}</strong>) Pending হিসেবে সংরক্ষণ করা হয়েছে।
+                  টাইমার শেষ হলে WhatsApp খুলবে — সেখানে গিয়ে নিজে <strong className="text-white">Send</strong> বাটনে চাপুন। অ্যাডমিন যাচাই করার পরই ডেলিভারি পাবেন।
+                </p>
+              </div>
+
+              <a
+                ref={waAnchorRef}
+                href={redirectUrl}
+                target={typeof window !== 'undefined' && window.self === window.top ? '_self' : '_blank'}
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-black font-black text-xs shadow-lg transition-colors"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>এখনই WhatsApp এ যান</span>
+              </a>
+            </div>
+          )}
         </div>
       </div>
     </div>
