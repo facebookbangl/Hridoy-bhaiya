@@ -4,11 +4,11 @@
  * and guards against any dummy/placeholder numbers.
  */
 
-export const OFFICIAL_WHATSAPP_NUMBER = '01722782496';
+export const OFFICIAL_WHATSAPP_NUMBER = '01356149398';
 
 /**
  * Generates a clean, valid wa.me URL with Bangladesh country code (+880)
- * Handles inputs like '01722782496', '8801722782496', '+8801722782496'
+ * Handles inputs like '01356149398', '8801356149398', '+8801356149398'
  * Falls back to OFFICIAL_WHATSAPP_NUMBER if phone is invalid or placeholder.
  */
 export function formatWhatsAppUrl(phone: string | undefined | null, message: string = ''): string {
@@ -16,7 +16,7 @@ export function formatWhatsAppUrl(phone: string | undefined | null, message: str
 
   // Detect and replace dummy/placeholder numbers
   if (!cleaned || cleaned.includes('1700000000') || cleaned === '8801700000000' || cleaned === '0000000000') {
-    cleaned = '8801722782496';
+    cleaned = '8801356149398';
   }
 
   // Prepend Bangladesh country code (88) if missing

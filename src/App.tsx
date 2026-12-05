@@ -46,8 +46,17 @@ export default function App() {
         // Ensure latest official brand logo is always applied
         saved.logoUrl = initialSiteSettings.logoUrl;
         const waStr = String(saved.whatsappNumber || '');
-        if (!waStr || waStr.includes('1700000000') || waStr === '8801700000000') {
+        const waMigrated = safeGetItem('zp_wa_01356149398_v1') === 'true';
+        if (
+          !waStr ||
+          waStr.includes('1700000000') ||
+          waStr === '8801700000000' ||
+          (!waMigrated && (waStr === '01722782496' || waStr === '8801722782496'))
+        ) {
           saved.whatsappNumber = OFFICIAL_WHATSAPP_NUMBER;
+        }
+        if (!waMigrated) {
+          safeSetItem('zp_wa_01356149398_v1', 'true');
         }
         // Ensure both Main and Backup YouTube channels are set correctly
         if (!saved.youtubeChannelUrl || saved.youtubeChannelUrl.includes('zeropoint_backup')) {

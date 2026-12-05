@@ -7,7 +7,7 @@ import accountThreeImg from '../assets/images/ff_evo_account_three_1792782424554
 
 export const initialSiteSettings: SiteSettings = {
   storeName: "ZERO POINT FF",
-  whatsappNumber: "01722782496",
+  whatsappNumber: "01356149398",
   logoUrl: storeLogoImg,
   bkash: "01312452160",
   bkashType: "Personal",
@@ -228,7 +228,7 @@ export const initialAccounts: Account[] = [
 🔥 Current Price: 2500৳
 
 📲 যোগাযোগ ও অর্ডার:
-WhatsApp: 01722782496`,
+WhatsApp: 01356149398`,
     featured: true
   },
   {

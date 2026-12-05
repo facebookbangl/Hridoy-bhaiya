@@ -448,7 +448,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     if (!phoneRegex.test(cleanWhatsapp)) {
       setSettingsFeedback({
         type: 'error',
-        message: 'অকার্যকর WhatsApp নম্বর! সঠিক ১১ ডিজিটের নম্বর দিন (যেমন: 01722782496)।'
+        message: 'অকার্যকর WhatsApp নম্বর! সঠিক ১১ ডিজিটের নম্বর দিন (যেমন: 01356149398)।'
       });
       onShowToast('সঠিক WhatsApp নম্বর দিন!');
       return;
@@ -1589,7 +1589,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                         required
                         value={waNum}
                         onChange={(e) => setWaNum(e.target.value)}
-                        placeholder="01722782496"
+                        placeholder="01356149398"
                         className="w-full px-3.5 py-2.5 rounded-lg bg-black/60 border border-white/15 text-white font-mono text-sm tracking-wider focus:outline-none focus:border-[#25D366]"
                       />
                       <span className="text-[10px] text-zinc-400 block">
@@ -1943,14 +1943,14 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs text-[#d8b4d8] mb-1 font-medium">
-                        WhatsApp নম্বর (যেমন: 01722782496):
+                        WhatsApp নম্বর (যেমন: 01356149398):
                       </label>
                       <input
                         type="text"
                         required
                         value={waNum}
                         onChange={(e) => setWaNum(e.target.value)}
-                        placeholder="01722782496"
+                        placeholder="01356149398"
                         className="w-full px-3.5 py-2.5 rounded-lg bg-black/40 border border-white/10 text-white text-sm focus:outline-none focus:border-[#ff2a85]"
                       />
                     </div>

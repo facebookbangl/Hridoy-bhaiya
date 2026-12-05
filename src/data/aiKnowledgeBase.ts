@@ -43,7 +43,7 @@ export const DEFAULT_AI_KNOWLEDGE_BASE: AIKnowledgeBase = {
 অর্ডার পেজে দেখানো bKash Personal নম্বর কপি করে Send Money করতে হয়। অন্য কোনো পেমেন্ট মাধ্যম বা অচেনা নম্বরে কখনোই টাকা পাঠাবেন না।`,
 
   contactInfo: `অ্যাডমিনের সঙ্গে যোগাযোগ করার অফিসিয়াল মাধ্যমসমূহ:
-- অফিসিয়াল WhatsApp হেল্পলাইন: ওয়েবসাইটের নিচে থাকা WhatsApp হেল্পলাইন বাটনের মাধ্যমে সরাসরি যোগাযোগ করুন (01722782496)।
+- অফিসিয়াল WhatsApp হেল্পলাইন: ওয়েবসাইটের নিচে থাকা WhatsApp হেল্পলাইন বাটনের মাধ্যমে সরাসরি যোগাযোগ করুন (01356149398)।
 - অফিসিয়াল Facebook পেজ: https://www.facebook.com/hridoyadvice
 - অফিসিয়াল Telegram চ্যানেল: https://t.me/FFIDSELLBD_HRIDOY
 যেকোনো জটিল বা জরুরি বিষয়ে সরাসরি অ্যাডমিনের WhatsApp-এ যোগাযোগ করুন।`,

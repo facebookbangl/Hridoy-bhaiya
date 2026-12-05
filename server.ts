@@ -29,7 +29,7 @@ const DEFAULT_PAYMENT_SETTINGS = {
   bkash: '01312452160',
   bkashType: 'Personal',
   bkashMethod: 'Send Money',
-  whatsappNumber: '01722782496',
+  whatsappNumber: '01356149398',
   paymentCountdownSeconds: 15,
   paymentInstructions: [
     'প্রদর্শিত অফিসিয়াল bKash Personal নম্বরের পাশের "Copy Number" বাটনে চাপ দিয়ে নম্বরটি কপি করুন।',
@@ -702,7 +702,7 @@ app.post('/api/admin/payment-settings', requireAdminAuth, (req: Request, res: Re
   if (!phoneRegex.test(cleanWhatsapp)) {
     return res.status(400).json({
       success: false,
-      error: 'অকার্যকর WhatsApp নম্বর! সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01722782496)।'
+      error: 'অকার্যকর WhatsApp নম্বর! সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01356149398)।'
     });
   }
 
