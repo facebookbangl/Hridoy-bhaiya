@@ -38,6 +38,39 @@ export const initialSiteSettings: SiteSettings = {
 
 export const initialAccounts: Account[] = [
   {
+    id: "ff_direct_21",
+    code: "FF-121",
+    title: "🔥 ৫টি EVO MAX + ১৮টি EVO | ৭২০ দিন+ মেম্বারশিপ | মাত্র ১০,৫০০ টাকায় সুপার অ্যাকাউন্ট! 😍 | ZERO POINT FF",
+    level: 73,
+    evo: 18,
+    emotes: 83,
+    primeLevel: 6,
+    price: 10500,
+    image: "/assets/aistudio/file_0000000003488211908579c49215284e_171e36a8.png",
+    images: ["/assets/aistudio/file_0000000003488211908579c49215284e_171e36a8.png"],
+    videoUrl: "/assets/aistudio/VID-20261208-WA0037_910a07f5.mp4",
+    videoType: "direct",
+    sold: false,
+    server: "Bangladesh",
+    description: `🔥 আসসালামু আলাইকুম ❤️
+মাত্র ১০,৫০০ টাকায় পেয়ে যাচ্ছেন দুর্দান্ত একটি Free Fire অ্যাকাউন্ট! 😍
+
+👑 অ্যাকাউন্টের বিশেষত্ব:
+🔥 ৫টি Evo Max
+⚡ ১৮টি Evo রয়েছে
+📅 ৭২০ দিন+
+💎 মাসিক ও সাপ্তাহিক মেম্বারশিপ
+🎮 লেভেল ৭৩
+👍 ১৩,২৭০ লাইক
+
+💰 দাম মাত্র ১০,৫০০ টাকা!
+📩 আগ্রহীরা ইনবক্স করুন অথবা WhatsApp-এ যোগাযোগ করুন।
+
+❤️ ZERO POINT FF
+বিশ্বাসই আমাদের শক্তি।`,
+    featured: true
+  },
+  {
     id: "ff_direct_20",
     code: "FF-120",
     title: "🔥 একদম পারফেক্ট FF আইডি | MP40 MAX + M4A1 Lv.6 | Prime 6 | মাত্র ২,৯৯৯৳",
