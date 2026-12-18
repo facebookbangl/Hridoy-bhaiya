@@ -217,7 +217,7 @@ Transaction ID: ${cleanTrxId}
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-2.5 inset-x-2.5 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-[80] rounded-2xl bg-[#13081c]/95 backdrop-blur-xl border border-[#e2136e]/60 shadow-[0_12px_40px_rgba(0,0,0,0.85),0_0_24px_rgba(226,19,110,0.35)] p-3 sm:p-3.5 text-white animate-in fade-in slide-in-from-top-3 duration-200"
+          className="fixed top-2.5 inset-x-2.5 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-[80] rounded-2xl bg-[#13081c] border border-[#e2136e]/65 shadow-[0_12px_36px_rgba(0,0,0,0.85)] p-3 sm:p-3.5 text-white"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">

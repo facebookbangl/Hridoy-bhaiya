@@ -25,9 +25,7 @@ export const PinnedTutorialCard: React.FC<PinnedTutorialCardProps> = ({
 
   return (
     <>
-      <div className="relative w-full rounded-2xl overflow-hidden bg-gradient-to-r from-[#1e072d]/90 via-[#290a3c]/85 to-[#130522]/90 backdrop-blur-xl border border-amber-400/35 hover:border-amber-400/60 p-2.5 sm:p-3 shadow-[0_6px_25px_rgba(245,158,11,0.15),inset_0_1px_1px_rgba(255,255,255,0.15)] transition-all">
-        {/* Subtle background ambient glow */}
-        <div className="absolute top-0 right-10 w-36 h-20 bg-amber-500/10 rounded-full blur-2xl pointer-events-none"></div>
+      <div className="relative w-full rounded-2xl overflow-hidden bg-gradient-to-r from-[#1e072d] via-[#260a38] to-[#130522] border border-amber-400/35 hover:border-amber-400/55 p-2.5 sm:p-3.5 shadow-[0_4px_18px_rgba(0,0,0,0.35)] transition-colors">
 
         <div className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3.5">
           {/* Left: Thumbnail & Info Group */}
@@ -112,7 +110,7 @@ export const PinnedTutorialCard: React.FC<PinnedTutorialCardProps> = ({
       {/* In-Site Video Player Modal */}
       {isVideoModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/88"
           onClick={() => setIsVideoModalOpen(false)}
         >
           <div
@@ -146,7 +144,7 @@ export const PinnedTutorialCard: React.FC<PinnedTutorialCardProps> = ({
                 controls
                 autoPlay
                 playsInline
-                preload="metadata"
+                preload="none"
                 className="w-full max-h-[68vh] bg-black object-contain"
               >
                 আপনার ব্রাউজারে ভিডিও প্লে সাপোর্ট করে না।

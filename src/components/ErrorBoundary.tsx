@@ -78,7 +78,7 @@ export class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="min-h-screen bg-[#07020d] text-white flex flex-col items-center justify-center p-4 sm:p-6 text-center select-none font-sans">
           {/* Glowing Ambient Halo */}
-          <div className="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-[#12071d]/90 border border-[#ff2a85]/40 shadow-[0_20px_60px_rgba(0,0,0,0.9),0_0_40px_rgba(255,42,133,0.2)] backdrop-blur-xl relative overflow-hidden">
+          <div className="w-full max-w-md p-6 sm:p-8 rounded-3xl bg-[#12071d] border border-[#ff2a85]/40 shadow-[0_20px_50px_rgba(0,0,0,0.9)] relative overflow-hidden">
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-[#ff2a85] via-purple-500 to-[#ff2a85]" />
 
             {/* Offline Alert Badge if connection lost */}

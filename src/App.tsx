@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { 
   ShieldCheck, Zap, Award, Search, SlidersHorizontal, Flame, 
   MessageCircle, Heart, ArrowUpRight, HelpCircle, Gem, Filter, 
@@ -14,7 +14,6 @@ import { initialAccounts, initialReviews, initialSiteSettings } from './data/ini
 import { initialTopUpPackages } from './data/topupPackages';
 import { DEFAULT_AI_KNOWLEDGE_BASE } from './data/aiKnowledgeBase';
 import { Header } from './components/Header';
-import { PaymentQuickBar } from './components/PaymentQuickBar';
 import { AccountCard } from './components/AccountCard';
 import { CheckoutModal } from './components/CheckoutModal';
 import { AccountDetailModal } from './components/AccountDetailModal';
@@ -653,14 +652,14 @@ export default function App() {
     scriptTag.textContent = JSON.stringify(dynamicLdJson);
   }, [selectedDetailAccount, accounts, reviews, settings.logoUrl]);
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     setTimeout(() => {
       setToastMessage((curr) => (curr === msg ? null : curr));
     }, 3200);
-  };
+  }, []);
 
-  const scrollToSection = (sectionId: string) => {
+  const scrollToSection = useCallback((sectionId: string) => {
     if (sectionId === 'store-top') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
@@ -669,7 +668,7 @@ export default function App() {
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
     }
-  };
+  }, []);
 
   const handleCloseWelcomePopup = () => {
     safeSessionSet('zp_welcome_popup_seen', 'true');
@@ -688,7 +687,7 @@ export default function App() {
   };
 
   // SHARE HANDLER: Uses Android Web Share API or falls back to Share Modal
-  const handleShare = async (account: Account) => {
+  const handleShare = useCallback(async (account: Account) => {
     const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
     const shareUrl = `${currentOrigin}/?id=${encodeURIComponent(account.code)}`;
 
@@ -698,7 +697,6 @@ export default function App() {
       url: shareUrl,
     };
 
-    // If Web Share is supported, try native mobile dialog
     if (navigator.share && typeof navigator.share === 'function') {
       try {
         const result = await shareAccountPost(payload);
@@ -711,75 +709,114 @@ export default function App() {
       }
     }
 
-    // Otherwise show rich social share modal
     setSelectedShareAccount(account);
-  };
+  }, [showToast]);
+
+  const handleBuyAccount = useCallback((acc: Account) => {
+    setSelectedCheckoutAccount(acc);
+  }, []);
+
+  const handleOpenAdmin = useCallback(() => {
+    setIsAdminOpen(true);
+  }, []);
+
+  const handleNavigateToIds = useCallback(() => {
+    scrollToSection('id-grid-section');
+  }, [scrollToSection]);
 
   // Helper to extract Prime level cleanly
-  const getAccountPrimeLevel = (acc: Account): number => {
+  const getAccountPrimeLevel = useCallback((acc: Account): number => {
     if (typeof acc.primeLevel === 'number') return acc.primeLevel;
     const text = `${acc.title} ${acc.description || ''}`;
     const match = text.match(/Prime\s*([0-9]+)/i);
     return match ? parseInt(match[1], 10) : 0;
-  };
+  }, []);
 
-  // Filtered & Sorted accounts (guarded against missing fields)
-  const filteredAccounts = accounts
-    .filter((acc) => {
-      if (!acc || typeof acc !== 'object') return false;
+  // Memoized account counts & price range to avoid redundant scans on every render
+  const accountStats = useMemo(() => {
+    let availableCount = 0;
+    let pendingCount = 0;
+    let soldCount = 0;
+    let minAvailablePrice: number | undefined;
+    let maxAvailablePrice: number | undefined;
+
+    for (const acc of accounts) {
+      if (!acc) continue;
       const isSold = Boolean(acc.sold || acc.status === 'sold');
       const isPending = acc.status === 'pending';
-      const isAvailable = !isSold && !isPending;
-
-      if (filterStatus === 'available' && !isAvailable) return false;
-      if (filterStatus === 'pending' && !isPending) return false;
-      if (filterStatus === 'sold' && !isSold) return false;
-
-      // Price range filters
-      if (minPrice !== '' && (acc.price || 0) < Number(minPrice)) return false;
-      if (maxPrice !== '' && (acc.price || 0) > Number(maxPrice)) return false;
-
-      // Level filter
-      if (minLevel !== '' && (acc.level || 0) < Number(minLevel)) return false;
-
-      // Evo gun count filter
-      if (minEvo !== '' && (acc.evo || 0) < Number(minEvo)) return false;
-
-      // Prime level filter
-      if (minPrime !== '' && getAccountPrimeLevel(acc) < Number(minPrime)) return false;
-
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const matchesCode = (acc.code || '').toLowerCase().includes(q);
-        const matchesTitle = (acc.title || '').toLowerCase().includes(q);
-        const matchesLevel = (acc.level || 0).toString().includes(q);
-        const matchesDesc = (acc.description || '').toLowerCase().includes(q);
-        const primeLvl = getAccountPrimeLevel(acc);
-        const matchesPrime = primeLvl > 0 && `prime ${primeLvl}`.includes(q);
-        return matchesCode || matchesTitle || matchesLevel || matchesDesc || matchesPrime;
+      if (isSold) {
+        soldCount += 1;
+      } else if (isPending) {
+        pendingCount += 1;
+      } else {
+        availableCount += 1;
+        const p = Number(acc.price) || 0;
+        if (p > 0) {
+          if (minAvailablePrice === undefined || p < minAvailablePrice) minAvailablePrice = p;
+          if (maxAvailablePrice === undefined || p > maxAvailablePrice) maxAvailablePrice = p;
+        }
       }
-      return true;
-    })
-    .sort((a, b) => {
-      if (!a || !b) return 0;
-      const aSold = Boolean(a.sold || a.status === 'sold');
-      const bSold = Boolean(b.sold || b.status === 'sold');
-      // Available accounts first, pending next, sold accounts at bottom
-      if (aSold !== bSold) return aSold ? 1 : -1;
-      const aPending = a.status === 'pending';
-      const bPending = b.status === 'pending';
-      if (aPending !== bPending) return aPending ? 1 : -1;
+    }
 
-      if (sortBy === 'newest') {
-        const numA = parseInt((a.code || '').replace(/\D/g, '') || '0', 10);
-        const numB = parseInt((b.code || '').replace(/\D/g, '') || '0', 10);
-        return numB - numA;
-      }
-      if (sortBy === 'price-desc') return (b.price || 0) - (a.price || 0);
-      if (sortBy === 'level-desc') return (b.level || 0) - (a.level || 0);
-      // Low-budget first (default & price-asc)
-      return (a.price || 0) - (b.price || 0);
-    });
+    return {
+      availableCount,
+      pendingCount,
+      soldCount,
+      minAvailablePrice,
+      maxAvailablePrice,
+    };
+  }, [accounts]);
+
+  // Memoized Filtered & Sorted accounts (guarded against missing fields)
+  const filteredAccounts = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return accounts
+      .filter((acc) => {
+        if (!acc || typeof acc !== 'object') return false;
+        const isSold = Boolean(acc.sold || acc.status === 'sold');
+        const isPending = acc.status === 'pending';
+        const isAvailable = !isSold && !isPending;
+
+        if (filterStatus === 'available' && !isAvailable) return false;
+        if (filterStatus === 'pending' && !isPending) return false;
+        if (filterStatus === 'sold' && !isSold) return false;
+
+        if (minPrice !== '' && (acc.price || 0) < Number(minPrice)) return false;
+        if (maxPrice !== '' && (acc.price || 0) > Number(maxPrice)) return false;
+        if (minLevel !== '' && (acc.level || 0) < Number(minLevel)) return false;
+        if (minEvo !== '' && (acc.evo || 0) < Number(minEvo)) return false;
+        if (minPrime !== '' && getAccountPrimeLevel(acc) < Number(minPrime)) return false;
+
+        if (q) {
+          const matchesCode = (acc.code || '').toLowerCase().includes(q);
+          const matchesTitle = (acc.title || '').toLowerCase().includes(q);
+          const matchesLevel = (acc.level || 0).toString().includes(q);
+          const matchesDesc = (acc.description || '').toLowerCase().includes(q);
+          const primeLvl = getAccountPrimeLevel(acc);
+          const matchesPrime = primeLvl > 0 && `prime ${primeLvl}`.includes(q);
+          return matchesCode || matchesTitle || matchesLevel || matchesDesc || matchesPrime;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (!a || !b) return 0;
+        const aSold = Boolean(a.sold || a.status === 'sold');
+        const bSold = Boolean(b.sold || b.status === 'sold');
+        if (aSold !== bSold) return aSold ? 1 : -1;
+        const aPending = a.status === 'pending';
+        const bPending = b.status === 'pending';
+        if (aPending !== bPending) return aPending ? 1 : -1;
+
+        if (sortBy === 'newest') {
+          const numA = parseInt((a.code || '').replace(/\D/g, '') || '0', 10);
+          const numB = parseInt((b.code || '').replace(/\D/g, '') || '0', 10);
+          return numB - numA;
+        }
+        if (sortBy === 'price-desc') return (b.price || 0) - (a.price || 0);
+        if (sortBy === 'level-desc') return (b.level || 0) - (a.level || 0);
+        return (a.price || 0) - (b.price || 0);
+      });
+  }, [accounts, filterStatus, minPrice, maxPrice, minLevel, minEvo, minPrime, searchQuery, sortBy, getAccountPrimeLevel]);
 
   const activeFiltersCount = 
     (minPrice !== '' ? 1 : 0) + 
@@ -908,23 +945,20 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between selection:bg-[#ff2a85] selection:text-white pb-16 sm:pb-8">
+    <div className="min-h-screen flex flex-col justify-between selection:bg-[#ff2a85] selection:text-white pb-28 sm:pb-12">
       {/* Toast Alert */}
       <Toast message={toastMessage} />
 
       {/* Header */}
       <Header
         settings={settings}
-        onOpenAdmin={() => setIsAdminOpen(true)}
+        onOpenAdmin={handleOpenAdmin}
         onNavigateTo={scrollToSection}
-        onOpenWelcomePopup={() => setIsWelcomePopupOpen(true)}
-        onOpenTopUp={handleOpenTopUpModal}
-        onOpenYouTubePopup={() => setIsYouTubePopupOpen(true)}
       />
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 w-full pt-4 space-y-6">
+      <main className="max-w-6xl mx-auto px-3.5 sm:px-6 w-full pt-4 space-y-5">
         {/* Notice Bar */}
-        <div className="glass-panel p-3.5 sm:p-4 rounded-2xl flex items-start sm:items-center gap-3 border-l-4 border-l-[#ff2a85] shadow-lg">
+        <div className="glass-panel p-3.5 sm:p-4 rounded-2xl flex items-start sm:items-center gap-3 border-l-4 border-l-[#ff2a85]">
           <div className="w-8 h-8 rounded-xl glass-badge-pink flex items-center justify-center text-[#ff2a85] shrink-0">
             <Zap className="w-4 h-4" />
           </div>
@@ -933,61 +967,54 @@ export default function App() {
           </div>
         </div>
 
-        {/* Hero Trust Highlights Strip (Frosted Glass Cards) */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="glass-panel p-3.5 rounded-2xl flex items-center gap-3 hover:border-emerald-500/40 hover:bg-white/[0.06] transition-all">
+        {/* Hero Trust Highlights Strip */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
+          <div className="glass-panel p-3 sm:p-3.5 rounded-2xl flex items-center gap-2.5 sm:gap-3">
             <div className="w-8 h-8 rounded-xl glass-badge-emerald text-emerald-400 flex items-center justify-center shrink-0">
               <Zap className="w-4 h-4" />
             </div>
-            <div>
-              <div className="text-xs font-bold text-white">৫ মিনিটে ডেলিভারি</div>
-              <div className="text-[11px] text-[#d8b4d8]">ইনস্ট্যান্ট আইডি এক্সেস</div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-white leading-snug">৫ মিনিটে ডেলিভারি</div>
+              <div className="text-[11px] text-[#d8b4d8] leading-snug mt-0.5">ইনস্ট্যান্ট আইডি এক্সেস</div>
             </div>
           </div>
 
-          <div className="glass-panel p-3.5 rounded-2xl flex items-center gap-3 hover:border-pink-500/40 hover:bg-white/[0.06] transition-all">
+          <div className="glass-panel p-3 sm:p-3.5 rounded-2xl flex items-center gap-2.5 sm:gap-3">
             <div className="w-8 h-8 rounded-xl glass-badge-pink text-[#ff2a85] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4" />
             </div>
-            <div>
-              <div className="text-xs font-bold text-white">১০০% ফ্রেশ একাউন্ট</div>
-              <div className="text-[11px] text-[#d8b4d8]">নিরাপদ ও পরীক্ষিত</div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-white leading-snug">১০০% ফ্রেশ একাউন্ট</div>
+              <div className="text-[11px] text-[#d8b4d8] leading-snug mt-0.5">নিরাপদ ও পরীক্ষিত</div>
             </div>
           </div>
 
-          <div className="glass-panel p-3.5 rounded-2xl flex items-center gap-3 hover:border-purple-500/40 hover:bg-white/[0.06] transition-all">
-            <div className="w-8 h-8 rounded-xl bg-purple-500/15 border border-purple-500/35 text-purple-300 flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(168,85,247,0.25)]">
+          <div className="glass-panel p-3 sm:p-3.5 rounded-2xl flex items-center gap-2.5 sm:gap-3">
+            <div className="w-8 h-8 rounded-xl bg-purple-500/15 border border-purple-500/35 text-purple-300 flex items-center justify-center shrink-0">
               <Award className="w-4 h-4" />
             </div>
-            <div>
-              <div className="text-xs font-bold text-white">৩০০০+ সফল ডিল</div>
-              <div className="text-[11px] text-[#d8b4d8]">বিশ্বস্ততার সাথে সম্পন্ন</div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-white leading-snug">৪০,০০০+ সফল ডিল</div>
+              <div className="text-[11px] text-[#d8b4d8] leading-snug mt-0.5">বিশ্বস্ততার সাথে সম্পন্ন</div>
             </div>
           </div>
 
-          <div className="glass-panel p-3.5 rounded-2xl flex items-center gap-3 hover:border-amber-500/40 hover:bg-white/[0.06] transition-all">
-            <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(245,158,11,0.25)]">
+          <div className="glass-panel p-3 sm:p-3.5 rounded-2xl flex items-center gap-2.5 sm:gap-3">
+            <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-300 flex items-center justify-center shrink-0">
               <MessageCircle className="w-4 h-4" />
             </div>
-            <div>
-              <div className="text-xs font-bold text-white">সরাসরি হোয়াটসঅ্যাপ</div>
-              <div className="text-[11px] text-[#d8b4d8]">২৪/৭ এডমিন সাপোর্ট</div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-white leading-snug">সরাসরি হোয়াটসঅ্যাপ</div>
+              <div className="text-[11px] text-[#d8b4d8] leading-snug mt-0.5">২৪/৭ এডমিন সাপোর্ট</div>
             </div>
           </div>
         </div>
-
-        {/* 1-Tap Copy Payment Quick Bar */}
-        <PaymentQuickBar 
-          settings={settings} 
-          onShowToast={showToast} 
-          onNavigateToIds={() => scrollToSection('id-grid-section')}
-        />
 
         {/* ================= PINNED BUY & SELL VIDEO TUTORIAL ================= */}
         <section id="tutorial-video-section" className="scroll-mt-20">
           <PinnedTutorialCard
             whatsappNumber={settings.whatsappNumber}
-            onNavigateToIds={() => scrollToSection('id-grid-section')}
+            onNavigateToIds={handleNavigateToIds}
           />
         </section>
 
@@ -1028,27 +1055,29 @@ export default function App() {
                       : 'text-[#d8b4d8] hover:text-white'
                   }`}
                 >
-                  উপলব্ধ ({accounts.filter((a) => !a.sold && a.status !== 'sold' && a.status !== 'pending').length})
+                  উপলব্ধ ({accountStats.availableCount})
                 </button>
                 <button
+                  type="button"
                   onClick={() => setFilterStatus('pending')}
-                  className={`px-3 py-1 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
+                  className={`px-3 py-1 text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
                     filterStatus === 'pending'
-                      ? 'bg-gradient-to-r from-amber-600 to-yellow-600 text-white shadow-[0_2px_10px_rgba(217,119,6,0.4)]'
+                      ? 'bg-gradient-to-r from-amber-600 to-yellow-600 text-white'
                       : 'text-[#d8b4d8] hover:text-white'
                   }`}
                 >
-                  পেন্ডিং ({accounts.filter((a) => a.status === 'pending').length})
+                  পেন্ডিং ({accountStats.pendingCount})
                 </button>
                 <button
+                  type="button"
                   onClick={() => setFilterStatus('sold')}
-                  className={`px-3 py-1 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap ${
+                  className={`px-3 py-1 text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap ${
                     filterStatus === 'sold'
-                      ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-[0_2px_10px_rgba(239,68,68,0.4)]'
+                      ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white'
                       : 'text-[#d8b4d8] hover:text-white'
                   }`}
                 >
-                  বিক্রিত ({(1264 + accounts.filter((a) => a.sold || a.status === 'sold').length).toString().replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[+d])})
+                  বিক্রিত ({(30000 + accountStats.soldCount).toLocaleString('bn-BD')}+)
                 </button>
               </div>
 
@@ -1252,7 +1281,7 @@ export default function App() {
             <div className="glass-panel p-10 text-center rounded-3xl border border-white/10 space-y-3">
               <p className="text-zinc-200 text-sm font-medium">
                 {filterStatus === 'sold'
-                  ? 'আলহামদুলিল্লাহ! ইতিমধ্যে আমাদের ১২৬৪+ ফ্রি ফায়ার আইডি সফলভাবে বিক্রি সম্পন্ন হয়েছে।'
+                  ? 'আলহামদুলিল্লাহ! ইতিমধ্যে আমাদের ৩০,০০০+ ফ্রি ফায়ার আইডি সফলভাবে বিক্রি সম্পন্ন হয়েছে।'
                   : 'দুঃখিত, আপনার অনুসন্ধানের সাথে মিলে এমন কোনো আইডি পাওয়া যায়নি।'}
               </p>
               <button
@@ -1270,9 +1299,9 @@ export default function App() {
                   key={account.id}
                   account={account}
                   index={index}
-                  onBuy={(acc) => setSelectedCheckoutAccount(acc)}
+                  onBuy={handleBuyAccount}
                   onViewDetails={handleOpenDetailModal}
-                  onShare={(acc) => handleShare(acc)}
+                  onShare={handleShare}
                 />
               ))}
             </div>
@@ -1301,9 +1330,9 @@ export default function App() {
         />
       </main>
 
-      {/* Footer in Frosted Glass */}
-      <footer className="mt-16 border-t border-white/10 bg-[#0c0612]/65 backdrop-blur-xl shadow-[0_-8px_32px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.06)] py-10 px-4 text-center text-xs text-[#d8b4d8] space-y-4">
-        <div className="flex items-center justify-center gap-2.5">
+      {/* Footer */}
+      <footer className="mt-14 border-t border-white/10 bg-[#0c0612] py-10 px-4 text-center text-xs text-[#d8b4d8] space-y-4">
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
           <img
             src={settings.logoUrl || '/zero_point_logo.png'}
             alt="ZERO POINT FF"
@@ -1314,11 +1343,11 @@ export default function App() {
             onError={(e) => {
               (e.target as HTMLImageElement).src = '/zero_point_logo.png';
             }}
-            className="w-7 h-7 rounded-full object-cover border border-red-500/50 shadow-[0_0_10px_rgba(255,30,60,0.5)]"
+            className="w-7 h-7 rounded-full object-cover border border-red-500/40 shrink-0"
           />
-          <div className="font-extrabold text-sm text-white flex items-center gap-1.5">
-            <span className="tracking-wider">ZERO POINT</span>
-            <span className="text-[#ff2a85] tracking-wider">FF</span>
+          <div className="font-bold text-sm text-white flex flex-wrap items-center justify-center gap-1.5 leading-normal">
+            <span>ZERO POINT</span>
+            <span className="text-[#ff2a85]">FF</span>
             <span className="text-[#d8b4d8] font-normal text-xs">· বাংলাদেশের বিশ্বস্ত ফ্রি ফায়ার আইডি শপ</span>
           </div>
         </div>
@@ -1393,19 +1422,13 @@ export default function App() {
       )}
 
       {/* ZERO POINT FF AI Assistant (Floating Bottom-Right Chat Widget) */}
-      {(() => {
-        const available = accounts.filter((a) => !a.sold && a.status !== 'sold' && a.status !== 'pending');
-        const prices = available.map((a) => Number(a.price) || 0).filter((p) => p > 0);
-        return (
-          <AIChatAssistant
-            settings={settings}
-            knowledgeBase={aiKnowledgeBase}
-            availableCount={available.length}
-            minPrice={prices.length > 0 ? Math.min(...prices) : undefined}
-            maxPrice={prices.length > 0 ? Math.max(...prices) : undefined}
-          />
-        );
-      })()}
+      <AIChatAssistant
+        settings={settings}
+        knowledgeBase={aiKnowledgeBase}
+        availableCount={accountStats.availableCount}
+        minPrice={accountStats.minAvailablePrice}
+        maxPrice={accountStats.maxAvailablePrice}
+      />
 
       {/* Floating WhatsApp Help */}
       <FloatingWhatsApp whatsappNumber={settings.whatsappNumber} />

@@ -261,10 +261,10 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
           style={{
             transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
           }}
-          className={`fixed bottom-13 right-3 sm:bottom-15 sm:right-4 z-40 transition-all duration-700 ${
+          className={`fixed bottom-[60px] right-3 sm:bottom-[68px] sm:right-4 z-40 transition-[opacity,transform] duration-300 ${
             isButtonVisible
               ? 'translate-x-0 translate-y-0 opacity-100 scale-100 pointer-events-auto'
-              : 'translate-x-12 translate-y-12 opacity-0 scale-90 pointer-events-none'
+              : 'translate-y-4 opacity-0 scale-95 pointer-events-none'
           }`}
         >
           <button
@@ -272,17 +272,16 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
             onClick={() => setIsOpen(true)}
             aria-label="ZERO POINT FF AI Assistant খুলুন"
             title="ZERO POINT FF AI Assistant - ফ্রি ফায়ার অ্যাকাউন্ট সাহায্য"
-            className="group relative flex items-center gap-1.5 px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-full bg-gradient-to-r from-[#1a0a24]/95 via-[#2c0d35]/95 to-[#ff2a85]/95 backdrop-blur-md text-white shadow-[0_4px_18px_rgba(255,42,133,0.4),inset_0_1px_1px_rgba(255,255,255,0.28)] hover:shadow-[0_0_24px_rgba(255,42,133,0.75)] hover:scale-105 active:scale-95 transition-all duration-200 border border-[#ff2a85]/60 select-none cursor-pointer touch-manipulation"
+            className="group relative flex items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2 rounded-full bg-gradient-to-r from-[#1f0c2b] via-[#340f40] to-[#d91f70] text-white shadow-[0_4px_14px_rgba(255,42,133,0.35)] hover:brightness-110 active:scale-95 transition-[transform,filter] duration-150 border border-[#ff2a85]/60 select-none cursor-pointer touch-manipulation"
           >
-            {/* Glow backdrop */}
-            <span className="absolute -inset-0.5 rounded-full bg-[#ff2a85] opacity-20 blur-sm group-hover:opacity-55 transition-opacity pointer-events-none" />
-
             {/* ZERO POINT FF Logo Container */}
             <div className="relative z-10 flex items-center justify-center shrink-0">
-              <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full overflow-hidden bg-black border border-[#ff2a85]/70 shadow-[0_1px_6px_rgba(255,42,133,0.4)] flex items-center justify-center group-hover:scale-110 transition-transform duration-200">
+              <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full overflow-hidden bg-black border border-[#ff2a85]/70 flex items-center justify-center">
                 <img
                   src={logoSrc}
                   alt="ZERO POINT FF AI"
+                  width="24"
+                  height="24"
                   className="w-full h-full object-cover"
                   onError={(e) => {
                     e.currentTarget.onerror = null;
@@ -290,14 +289,11 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
                   }}
                 />
               </div>
-              <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-80" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400 border border-white" />
-              </span>
+              <span className="absolute -top-0.5 -right-0.5 inline-flex rounded-full h-2 w-2 bg-emerald-400 border border-white" />
             </div>
 
             {/* Label Details */}
-            <span className="relative z-10 whitespace-nowrap font-bold tracking-wide text-[11px] sm:text-xs leading-tight text-white drop-shadow-sm flex items-center gap-1 pr-0.5">
+            <span className="relative z-10 whitespace-nowrap font-bold text-[11px] sm:text-xs leading-normal text-white flex items-center gap-1 pr-0.5">
               <span>AI Assistant</span>
               <Sparkles className="w-3 h-3 text-amber-300 shrink-0" />
             </span>
@@ -310,7 +306,7 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
         <section
           role="dialog"
           aria-label="ZERO POINT FF AI Assistant চ্যাট উইন্ডো"
-          className="fixed inset-x-2.5 bottom-2.5 h-[78dvh] max-h-[600px] sm:inset-auto sm:bottom-4 sm:right-4 sm:w-[390px] sm:h-[560px] sm:max-h-[82vh] z-50 flex flex-col rounded-2xl overflow-hidden bg-[#12081b]/95 backdrop-blur-xl border border-[#ff2a85]/50 shadow-[0_20px_60px_rgba(0,0,0,0.85),0_0_30px_rgba(255,42,133,0.22)] animate-in fade-in slide-in-from-bottom-4 duration-200"
+          className="fixed inset-x-2.5 bottom-2.5 h-[78dvh] max-h-[600px] sm:inset-auto sm:bottom-4 sm:right-4 sm:w-[390px] sm:h-[560px] sm:max-h-[82vh] z-50 flex flex-col rounded-2xl overflow-hidden bg-[#12081b] border border-[#ff2a85]/50 shadow-[0_18px_50px_rgba(0,0,0,0.85)]"
         >
           {/* Chat Header */}
           <div className="px-4 py-3 bg-gradient-to-r from-[#240a2f] via-[#1c0925] to-[#2e0b2b] border-b border-[#ff2a85]/35 flex items-center justify-between gap-2 shrink-0">

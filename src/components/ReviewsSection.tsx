@@ -50,14 +50,11 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = React.memo(({
   return (
     <section id="reviews-section" className="scroll-mt-20 my-10">
       <div className="glass-panel p-5 sm:p-7 rounded-3xl relative overflow-hidden">
-        {/* Glow accent */}
-        <div className="absolute top-0 right-0 w-64 h-64 bg-[#ff2a85]/5 rounded-full blur-2xl pointer-events-none" />
-
         {/* Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-white/10">
           <div>
             <div className="flex items-center gap-1.5 mb-1 text-[#ff2a85]">
-              <span className="w-2 h-2 rounded-full bg-[#ff2a85] animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-[#ff2a85] shrink-0" />
               <span className="text-xs font-semibold">
                 গ্রাহক সন্তুষ্টি
               </span>
@@ -75,7 +72,7 @@ export const ReviewsSection: React.FC<ReviewsSectionProps> = React.memo(({
 
           {/* Rating Score Card in Frosted Glass */}
           <div className="glass-panel-glow p-3.5 sm:p-4 rounded-2xl flex items-center gap-3.5 shrink-0 self-start sm:self-auto">
-            <div className="text-3xl font-black text-white tabular-nums drop-shadow-[0_0_12px_rgba(255,42,133,0.5)]">
+            <div className="text-3xl font-bold text-white tabular-nums leading-normal">
               ৫.০
             </div>
             <div>

@@ -81,22 +81,20 @@ export const SocialMediaSection: React.FC<SocialMediaSectionProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           aria-label="ZERO POINT FF অফিসিয়াল মেইন YouTube চ্যানেল পরিদর্শন করুন"
-          className="group relative overflow-hidden rounded-3xl p-5 sm:p-6 bg-[#1a0a14]/65 backdrop-blur-xl border border-red-500/30 hover:border-[#FF0000] shadow-[0_8px_32px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.15)] hover:shadow-[0_12px_40px_rgba(255,0,0,0.35)] transition-all duration-300 flex flex-col justify-between hover:-translate-y-1 cursor-pointer"
+          className="group relative overflow-hidden rounded-3xl p-5 sm:p-6 bg-[#1a0a14] border border-red-500/30 hover:border-[#FF0000] shadow-[0_6px_22px_rgba(0,0,0,0.4)] transition-colors flex flex-col justify-between cursor-pointer"
         >
-          <div className="absolute -top-16 -right-16 w-36 h-36 bg-[#FF0000]/15 rounded-full blur-3xl pointer-events-none group-hover:bg-[#FF0000]/25 transition-all" />
-
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-[#FF0000]/15 border border-[#FF0000]/40 flex items-center justify-center text-[#FF0000] shadow-[0_0_15px_rgba(255,0,0,0.3),inset_0_1px_1px_rgba(255,255,255,0.2)] group-hover:scale-110 group-hover:bg-[#FF0000] group-hover:text-white transition-all duration-300 shrink-0">
-                  <YouTubeIcon className="w-7 h-7" />
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-[#FF0000]/15 border border-[#FF0000]/40 flex items-center justify-center text-[#FF0000] shrink-0">
+                  <YouTubeIcon className="w-6 h-6" />
                 </div>
-                <div>
-                  <span className="text-[10px] font-bold tracking-wider text-red-400 uppercase flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-                    মেইন চ্যানেল · Main Channel
+                <div className="min-w-0">
+                  <span className="text-[11px] font-semibold text-red-400 flex items-center gap-1.5 leading-snug">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" />
+                    <span>মেইন চ্যানেল · Main</span>
                   </span>
-                  <h3 className="text-sm sm:text-base font-extrabold text-white group-hover:text-red-200 transition-colors line-clamp-1">
+                  <h3 className="text-sm sm:text-base font-bold text-white leading-snug">
                     FREE FIRE ID BUY & SELL BD
                   </h3>
                 </div>
@@ -135,23 +133,21 @@ export const SocialMediaSection: React.FC<SocialMediaSectionProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           aria-label="ZERO POINT FF ব্যাকআপ YouTube চ্যানেল পরিদর্শন করুন"
-          className="group relative overflow-hidden rounded-3xl p-5 sm:p-6 bg-[#1a0e08]/65 backdrop-blur-xl border border-orange-500/30 hover:border-orange-500 shadow-[0_8px_32px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.15)] hover:shadow-[0_12px_40px_rgba(249,115,22,0.35)] transition-all duration-300 flex flex-col justify-between hover:-translate-y-1 cursor-pointer"
+          className="group relative overflow-hidden rounded-3xl p-5 sm:p-6 bg-[#1a0e08] border border-orange-500/30 hover:border-orange-500 shadow-[0_6px_22px_rgba(0,0,0,0.4)] transition-colors flex flex-col justify-between cursor-pointer"
         >
-          <div className="absolute -top-16 -right-16 w-36 h-36 bg-orange-500/15 rounded-full blur-3xl pointer-events-none group-hover:bg-orange-500/25 transition-all" />
-
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-orange-500/15 border border-orange-500/40 flex items-center justify-center text-orange-400 shadow-[0_0_15px_rgba(249,115,22,0.3),inset_0_1px_1px_rgba(255,255,255,0.2)] group-hover:scale-110 group-hover:bg-orange-500 group-hover:text-black transition-all duration-300 shrink-0">
-                  <YouTubeIcon className="w-7 h-7" />
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-orange-500/15 border border-orange-500/40 flex items-center justify-center text-orange-400 shrink-0">
+                  <YouTubeIcon className="w-6 h-6" />
                 </div>
-                <div>
-                  <span className="text-[10px] font-bold tracking-wider text-orange-400 uppercase flex items-center gap-1">
-                    <Shield className="w-3 h-3 text-amber-400" />
-                    ব্যাকআপ চ্যানেল · Backup Channel
+                <div className="min-w-0">
+                  <span className="text-[11px] font-semibold text-orange-400 flex items-center gap-1 leading-snug">
+                    <Shield className="w-3 h-3 text-amber-400 shrink-0" />
+                    <span>ব্যাকআপ চ্যানেল · Backup</span>
                   </span>
-                  <h3 className="text-sm sm:text-base font-extrabold text-white group-hover:text-orange-200 transition-colors line-clamp-1">
-                    ZERO POINT BACKUP (@zeropoint_backup)
+                  <h3 className="text-sm sm:text-base font-bold text-white leading-snug break-words">
+                    ZERO POINT BACKUP
                   </h3>
                 </div>
               </div>
@@ -189,22 +185,20 @@ export const SocialMediaSection: React.FC<SocialMediaSectionProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           aria-label="ZERO POINT FF অফিসিয়াল Telegram চ্যানেল জয়েন করুন"
-          className="group relative overflow-hidden rounded-3xl p-5 sm:p-6 bg-[#081522]/65 backdrop-blur-xl border border-[#229ED9]/30 hover:border-[#229ED9] shadow-[0_8px_32px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.15)] hover:shadow-[0_12px_40px_rgba(34,158,217,0.35)] transition-all duration-300 flex flex-col justify-between hover:-translate-y-1 cursor-pointer"
+          className="group relative overflow-hidden rounded-3xl p-5 sm:p-6 bg-[#081522] border border-[#229ED9]/30 hover:border-[#229ED9] shadow-[0_6px_22px_rgba(0,0,0,0.4)] transition-colors flex flex-col justify-between cursor-pointer"
         >
-          <div className="absolute -top-16 -right-16 w-36 h-36 bg-[#229ED9]/15 rounded-full blur-3xl pointer-events-none group-hover:bg-[#229ED9]/25 transition-all" />
-
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-[#229ED9]/15 border border-[#229ED9]/40 flex items-center justify-center text-[#229ED9] shadow-[0_0_15px_rgba(34,158,217,0.3),inset_0_1px_1px_rgba(255,255,255,0.2)] group-hover:scale-110 group-hover:bg-[#229ED9] group-hover:text-white transition-all duration-300 shrink-0">
-                  <TelegramIcon className="w-7 h-7" />
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-[#229ED9]/15 border border-[#229ED9]/40 flex items-center justify-center text-[#229ED9] shrink-0">
+                  <TelegramIcon className="w-6 h-6" />
                 </div>
-                <div>
-                  <span className="text-[10px] font-bold tracking-wider text-sky-400 uppercase flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
-                    টেলিগ্রাম চ্যানেল · Telegram
+                <div className="min-w-0">
+                  <span className="text-[11px] font-semibold text-sky-400 flex items-center gap-1.5 leading-snug">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" />
+                    <span>টেলিগ্রাম চ্যানেল · Telegram</span>
                   </span>
-                  <h3 className="text-sm sm:text-base font-extrabold text-white group-hover:text-sky-200 transition-colors line-clamp-1">
+                  <h3 className="text-sm sm:text-base font-bold text-white leading-snug">
                     FFIDSELLBD_HRIDOY
                   </h3>
                 </div>
@@ -243,22 +237,20 @@ export const SocialMediaSection: React.FC<SocialMediaSectionProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           aria-label="ZERO POINT FF অফিসিয়াল Facebook পেজ ফলো করুন"
-          className="group relative overflow-hidden rounded-3xl p-5 sm:p-6 bg-[#091224]/65 backdrop-blur-xl border border-[#1877F2]/30 hover:border-[#1877F2] shadow-[0_8px_32px_rgba(0,0,0,0.5),inset_0_1px_1px_rgba(255,255,255,0.15)] hover:shadow-[0_12px_40px_rgba(24,119,242,0.35)] transition-all duration-300 flex flex-col justify-between hover:-translate-y-1 cursor-pointer"
+          className="group relative overflow-hidden rounded-3xl p-5 sm:p-6 bg-[#091224] border border-[#1877F2]/30 hover:border-[#1877F2] shadow-[0_6px_22px_rgba(0,0,0,0.4)] transition-colors flex flex-col justify-between cursor-pointer"
         >
-          <div className="absolute -top-16 -right-16 w-36 h-36 bg-[#1877F2]/15 rounded-full blur-3xl pointer-events-none group-hover:bg-[#1877F2]/25 transition-all" />
-
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-[#1877F2]/15 border border-[#1877F2]/40 flex items-center justify-center text-[#1877F2] shadow-[0_0_15px_rgba(24,119,242,0.3),inset_0_1px_1px_rgba(255,255,255,0.2)] group-hover:scale-110 group-hover:bg-[#1877F2] group-hover:text-white transition-all duration-300 shrink-0">
-                  <FacebookIcon className="w-7 h-7" />
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-[#1877F2]/15 border border-[#1877F2]/40 flex items-center justify-center text-[#1877F2] shrink-0">
+                  <FacebookIcon className="w-6 h-6" />
                 </div>
-                <div>
-                  <span className="text-[10px] font-bold tracking-wider text-blue-400 uppercase flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-                    ফেসবুক পেজ · Facebook
+                <div className="min-w-0">
+                  <span className="text-[11px] font-semibold text-blue-400 flex items-center gap-1.5 leading-snug">
+                    <span className="w-1.5 h-1.5 rounded-full bg-blue-400 shrink-0" />
+                    <span>ফেসবুক পেজ · Facebook</span>
                   </span>
-                  <h3 className="text-sm sm:text-base font-extrabold text-white group-hover:text-blue-200 transition-colors line-clamp-1">
+                  <h3 className="text-sm sm:text-base font-bold text-white leading-snug">
                     HRIDOY ADVICE (FB Page)
                   </h3>
                 </div>

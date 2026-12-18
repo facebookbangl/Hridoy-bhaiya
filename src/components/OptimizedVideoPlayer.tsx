@@ -49,25 +49,29 @@ export const OptimizedVideoPlayer: React.FC<OptimizedVideoPlayerProps> = ({
   const [retryCount, setRetryCount] = useState(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
 
   const ytId = extractYouTubeId(videoUrl);
-  const isDirectVideo = Boolean(!ytId && (videoUrl.includes('.mp4') || videoUrl.includes('.webm') || videoUrl.startsWith('data:') || videoUrl.startsWith('/')));
+  const isDirectVideo = Boolean(
+    !ytId && (videoUrl.includes('.mp4') || videoUrl.includes('.webm') || videoUrl.startsWith('data:') || videoUrl.startsWith('/'))
+  );
 
-  // Subscribe to global video coordinator: if another video plays, pause this one
+  // Subscribe once per id: pause this video if another starts playing
   useEffect(() => {
     const unsubscribe = subscribeToActiveVideo((activeId) => {
-      if (activeId !== id && isPlaying) {
+      if (activeId !== id && isPlayingRef.current) {
         setIsPlaying(false);
+        setIsBuffering(false);
         if (videoRef.current) {
           videoRef.current.pause();
         }
       }
     });
     return unsubscribe;
-  }, [id, isPlaying]);
+  }, [id]);
 
-  // Clean up on unmount
+  // Clean up active video pointer on unmount
   useEffect(() => {
     return () => {
       if (currentActiveVideoId === id) {
@@ -76,15 +80,13 @@ export const OptimizedVideoPlayer: React.FC<OptimizedVideoPlayerProps> = ({
     };
   }, [id]);
 
-  // Handle Play start
   const handleStartPlay = useCallback(() => {
     setHasError(false);
-    setIsBuffering(true);
+    setIsBuffering(Boolean(!ytId));
     setIsPlaying(true);
     setActiveVideo(id);
-  }, [id]);
+  }, [id, ytId]);
 
-  // Handle Stop / Close
   const handleStop = useCallback(() => {
     setIsPlaying(false);
     setIsBuffering(false);
@@ -100,7 +102,6 @@ export const OptimizedVideoPlayer: React.FC<OptimizedVideoPlayerProps> = ({
     }
   }, [id, onClose]);
 
-  // Handle Retry on Error
   const handleRetry = useCallback(() => {
     setHasError(false);
     setErrorMessage('');
@@ -108,40 +109,34 @@ export const OptimizedVideoPlayer: React.FC<OptimizedVideoPlayerProps> = ({
     setIsBuffering(true);
     if (videoRef.current) {
       videoRef.current.load();
-      videoRef.current.play().catch(() => {
-        // Browser autoplay policy might block programmatic play
-      });
+      videoRef.current.play().catch(() => {});
     }
   }, []);
 
   const aspectClass = aspectRatio === 'video' ? 'aspect-video' : aspectRatio === 'square' ? 'aspect-square' : '';
 
-  // Determine fallback poster
+  // Lightweight poster thumbnail (mqdefault is lighter and faster on slow mobile connections)
   const effectivePoster = posterUrl || (ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : '/zero_point_logo.png');
 
-  // YOUTUBE EMBED
+  // YOUTUBE EMBED (mounted ONLY after explicit user click; no loading="lazy" so it starts immediately on click)
   if (isPlaying && ytId) {
     return (
-      <div 
-        ref={containerRef}
-        className={`relative w-full ${aspectClass} bg-black overflow-hidden select-none ${className}`}
-      >
+      <div className={`relative w-full ${aspectClass} bg-black overflow-hidden select-none ${className}`}>
         <iframe
-          src={`https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1`}
+          src={`https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`}
           title={title}
           className="w-full h-full border-0"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          referrerPolicy="strict-origin-when-cross-origin"
           allowFullScreen
-          loading="lazy"
         />
 
-        {/* Top Overlay Controls */}
         <div className="absolute top-2 right-2 flex items-center gap-1.5 z-30">
           <a
             href={`https://youtu.be/${ytId}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="p-1.5 rounded-lg bg-black/80 hover:bg-black text-white/90 hover:text-white border border-white/20 transition-all text-xs flex items-center gap-1 shadow-md active:scale-95"
+            className="p-1.5 rounded-lg bg-black/85 hover:bg-black text-white border border-white/20 transition-colors text-xs flex items-center gap-1 active:scale-95"
             title="YouTube অ্যাপে দেখুন"
             aria-label="YouTube অ্যাপে দেখুন"
           >
@@ -153,7 +148,7 @@ export const OptimizedVideoPlayer: React.FC<OptimizedVideoPlayerProps> = ({
             <button
               type="button"
               onClick={handleStop}
-              className="p-1.5 rounded-lg bg-black/80 hover:bg-red-600 text-white transition-all border border-white/20 cursor-pointer shadow-md active:scale-95"
+              className="p-1.5 rounded-lg bg-black/85 hover:bg-red-600 text-white transition-colors border border-white/20 cursor-pointer active:scale-95"
               title="ভিডিও বন্ধ করুন"
               aria-label="ভিডিও বন্ধ করুন"
             >
@@ -165,13 +160,10 @@ export const OptimizedVideoPlayer: React.FC<OptimizedVideoPlayerProps> = ({
     );
   }
 
-  // DIRECT MP4/WEBM VIDEO
+  // DIRECT MP4/WEBM VIDEO (mounted ONLY after explicit user click; preload="none" prevents background downloads)
   if (isPlaying && isDirectVideo) {
     return (
-      <div 
-        ref={containerRef}
-        className={`relative w-full ${aspectClass} bg-black overflow-hidden select-none flex items-center justify-center ${className}`}
-      >
+      <div className={`relative w-full ${aspectClass} bg-black overflow-hidden select-none flex items-center justify-center ${className}`}>
         <video
           key={`${videoUrl}-${retryCount}`}
           ref={videoRef}
@@ -180,11 +172,7 @@ export const OptimizedVideoPlayer: React.FC<OptimizedVideoPlayerProps> = ({
           controls
           autoPlay
           playsInline
-          // Cross-browser mobile attributes
-          webkit-playsinline="true"
-          x5-playsinline="true"
-          x5-video-player-type="h5-page"
-          preload="metadata"
+          preload="none"
           className="w-full h-full object-contain"
           onLoadStart={() => setIsBuffering(true)}
           onWaiting={() => setIsBuffering(true)}
@@ -207,26 +195,22 @@ export const OptimizedVideoPlayer: React.FC<OptimizedVideoPlayerProps> = ({
           আপনার ব্রাউজার সরাসরি এই ভিডিও সাপোর্ট করে না।
         </video>
 
-        {/* Buffering Indicator */}
         {isBuffering && !hasError && (
-          <div className="absolute inset-0 bg-black/55 backdrop-blur-[2px] flex flex-col items-center justify-center gap-2 pointer-events-none z-20 transition-opacity">
-            <Loader2 className="w-8 h-8 text-[#ff2a85] animate-spin" />
-            <span className="text-xs font-semibold text-white tracking-wide drop-shadow">
-              ভিডিও বাফার হচ্ছে...
-            </span>
+          <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center gap-2 pointer-events-none z-20">
+            <Loader2 className="w-7 h-7 text-[#ff2a85] animate-spin" />
+            <span className="text-xs font-semibold text-white">ভিডিও লোড হচ্ছে...</span>
           </div>
         )}
 
-        {/* Error State with Retry Button */}
         {hasError && (
-          <div className="absolute inset-0 bg-black/90 p-4 flex flex-col items-center justify-center gap-3 text-center z-25">
-            <AlertCircle className="w-8 h-8 text-amber-400" />
-            <p className="text-xs text-zinc-300 max-w-xs">{errorMessage || 'ভিডিও প্লে করতে ব্যর্থ হয়েছে।'}</p>
+          <div className="absolute inset-0 bg-black/92 p-4 flex flex-col items-center justify-center gap-3 text-center z-25">
+            <AlertCircle className="w-7 h-7 text-amber-400" />
+            <p className="text-xs text-zinc-200 max-w-xs leading-relaxed">{errorMessage || 'ভিডিও প্লে করতে ব্যর্থ হয়েছে।'}</p>
             <div className="flex items-center gap-2 mt-1">
               <button
                 type="button"
                 onClick={handleRetry}
-                className="px-3.5 py-1.5 rounded-lg bg-[#ff2a85] hover:bg-[#e01972] text-white text-xs font-bold flex items-center gap-1.5 shadow-lg active:scale-95 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg bg-[#ff2a85] hover:bg-[#e01972] text-white text-xs font-bold flex items-center gap-1.5 active:scale-95 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>আবার চেষ্টা করুন</span>
@@ -242,13 +226,12 @@ export const OptimizedVideoPlayer: React.FC<OptimizedVideoPlayerProps> = ({
           </div>
         )}
 
-        {/* In-player Close Button */}
         {showCloseButton && (
           <div className="absolute top-2 right-2 z-30">
             <button
               type="button"
               onClick={handleStop}
-              className="p-1.5 rounded-lg bg-black/80 hover:bg-red-600 text-white transition-all border border-white/20 cursor-pointer shadow-md active:scale-95"
+              className="p-1.5 rounded-lg bg-black/85 hover:bg-red-600 text-white transition-colors border border-white/20 cursor-pointer active:scale-95"
               title="ভিডিও বন্ধ করুন"
               aria-label="ভিডিও বন্ধ করুন"
             >
@@ -260,10 +243,10 @@ export const OptimizedVideoPlayer: React.FC<OptimizedVideoPlayerProps> = ({
     );
   }
 
-  // POSTER PREVIEW WITH PLAY BUTTON
+  // LIGHTWEIGHT POSTER PREVIEW (Zero video network request until user taps Play)
   return (
-    <div 
-      className={`relative w-full ${aspectClass} bg-[#181120] overflow-hidden group/thumb cursor-pointer select-none ${className}`}
+    <div
+      className={`relative w-full ${aspectClass} bg-[#140d1c] overflow-hidden group/thumb cursor-pointer select-none ${className}`}
       onClick={handleStartPlay}
       role="button"
       tabIndex={0}
@@ -282,7 +265,7 @@ export const OptimizedVideoPlayer: React.FC<OptimizedVideoPlayerProps> = ({
         decoding="async"
         width="480"
         height="270"
-        className="w-full h-full object-cover transition-transform duration-500 group-hover/thumb:scale-105"
+        className="w-full h-full object-cover"
         onError={(e) => {
           const target = e.currentTarget;
           target.onerror = null;
@@ -294,18 +277,15 @@ export const OptimizedVideoPlayer: React.FC<OptimizedVideoPlayerProps> = ({
         }}
       />
 
-      {/* Dark gradient vignette */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20 pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/20 pointer-events-none" />
 
-      {/* Central Play Trigger Button */}
-      <div className="absolute inset-0 m-auto w-12 h-9 sm:w-14 sm:h-10 rounded-xl bg-red-600/90 hover:bg-red-600 text-white flex items-center justify-center shadow-[0_0_20px_rgba(239,68,68,0.7)] group-hover/thumb:shadow-[0_0_28px_rgba(239,68,68,0.95)] group-hover/thumb:scale-110 active:scale-95 transition-all duration-300 z-10 border border-white/20">
+      <div className="absolute inset-0 m-auto w-12 h-9 sm:w-14 sm:h-10 rounded-xl bg-red-600/95 text-white flex items-center justify-center shadow-[0_4px_14px_rgba(0,0,0,0.5)] group-hover/thumb:bg-red-600 active:scale-95 transition-transform duration-150 z-10 border border-white/25">
         <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-white text-white ml-0.5" />
       </div>
 
-      {/* Video format badge on bottom left */}
-      <div className="absolute bottom-2 left-2 z-10 flex items-center gap-1.5">
-        <span className="bg-black/80 backdrop-blur-sm text-white text-[10px] font-bold px-2 py-0.5 rounded border border-white/15 shadow">
-          {ytId ? 'YouTube HD' : 'ভিডিও'}
+      <div className="absolute bottom-2 left-2 z-10">
+        <span className="bg-black/85 text-white text-[10px] font-bold px-2 py-0.5 rounded border border-white/15">
+          {ytId ? 'YouTube' : 'ভিডিও'}
         </span>
       </div>
     </div>

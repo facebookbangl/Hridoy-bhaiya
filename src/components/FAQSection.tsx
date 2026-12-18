@@ -47,9 +47,9 @@ export const FAQSection: React.FC = () => {
               <HelpCircle className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <h3 className="text-base sm:text-xl font-bold text-white flex flex-wrap items-center gap-2 leading-snug">
                 <span>সাধারণ প্রশ্নোত্তর (FAQ)</span>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-white/10 text-pink-300">
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-pink-300 whitespace-nowrap">
                   নিরাপদ ক্রয় গাইড
                 </span>
               </h3>

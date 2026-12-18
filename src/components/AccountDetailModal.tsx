@@ -88,7 +88,7 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
   const isDirectVideo = account.videoUrl && !youtubeEmbedUrl;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/88">
       <div 
         className="glass-panel w-full max-w-3xl max-h-[94vh] overflow-y-auto rounded-3xl relative border border-[#ff2a85]/40 shadow-[0_20px_60px_rgba(0,0,0,0.9)] flex flex-col"
         onClick={(e) => e.stopPropagation()}
@@ -186,12 +186,12 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
 
               {/* Bottom Image Counter & Mobile Swipe Hint */}
               <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-xs pointer-events-none">
-                <span className="bg-black/75 backdrop-blur-md px-2.5 py-1 rounded-md text-white border border-white/10 font-mono text-[11px] font-bold">
+                <span className="bg-black/80 px-2.5 py-1 rounded-md text-white border border-white/10 font-mono text-[11px] font-bold">
                   {currentImageIndex + 1} / {photos.length}
                 </span>
 
                 {photos.length > 1 && (
-                  <span className="hidden sm:inline-block bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-md text-zinc-300 border border-white/10 text-[10px]">
+                  <span className="hidden sm:inline-block bg-black/75 px-2.5 py-1 rounded-md text-zinc-200 border border-white/10 text-[10px]">
                     ← কীবোর্ড বা সোয়াইপ করুন →
                   </span>
                 )}
@@ -271,7 +271,7 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
                   </span>
                 )}
               </div>
-              <h3 className="text-xl sm:text-2xl font-bold text-white mt-2 leading-snug">
+              <h3 className="text-lg sm:text-2xl font-bold text-white mt-2.5 leading-[1.45]">
                 {account.title}
               </h3>
             </div>
