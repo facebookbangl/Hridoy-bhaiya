@@ -104,13 +104,16 @@ export default function App() {
           ? Math.min(30, Math.max(10, rawTimer))
           : 15;
 
-        // Migrate legacy Nagad/Rocket notice & instructions to bKash-only instructions without losing custom bKash/WhatsApp numbers
-        if (typeof saved.noticeText === 'string' && /(nagad|নগদ|rocket|রকেট)/i.test(saved.noticeText)) {
+        // Ensure Nagad Personal default is present alongside bKash Personal (and migrate old bKash-only copy)
+        if (!saved.nagad) {
+          saved.nagad = initialSiteSettings.nagad;
+        }
+        if (typeof saved.noticeText === 'string' && /শুধুমাত্র bKash Personal/i.test(saved.noticeText)) {
           saved.noticeText = initialSiteSettings.noticeText;
         }
         if (
           Array.isArray(saved.paymentInstructions) &&
-          saved.paymentInstructions.some((line: unknown) => /(nagad|নগদ|rocket|রকেট)/i.test(String(line)))
+          saved.paymentInstructions.every((line: unknown) => !/(nagad|নগদ)/i.test(String(line)))
         ) {
           saved.paymentInstructions = initialSiteSettings.paymentInstructions;
         }
@@ -124,6 +127,9 @@ export default function App() {
           ...saved,
           bkashType: 'Personal',
           bkashMethod: 'Send Money',
+          nagad: saved.nagad || initialSiteSettings.nagad,
+          nagadType: 'Personal',
+          nagadMethod: 'Send Money',
           diamondTopUpEnabled: false,
           welcomePopupEnabled: false,
           youtubePopupEnabled: false
@@ -239,7 +245,7 @@ export default function App() {
           .filter((o) => o && typeof o === 'object' && o.id)
           .map((o) => ({
             ...o,
-            method: 'bKash' as const,
+            method: o.method === 'Nagad' ? ('Nagad' as const) : ('bKash' as const),
             status:
               o.status === 'Verified' || o.status === 'Completed'
                 ? ('Verified' as const)
@@ -327,6 +333,9 @@ export default function App() {
           bkash: data.bkash || prev.bkash,
           bkashType: 'Personal',
           bkashMethod: 'Send Money',
+          nagad: data.nagad || prev.nagad || initialSiteSettings.nagad,
+          nagadType: 'Personal',
+          nagadMethod: 'Send Money',
           whatsappNumber: data.whatsappNumber || prev.whatsappNumber,
           paymentCountdownSeconds: clampedTimer ?? prev.paymentCountdownSeconds ?? 15,
           paymentInstructions: Array.isArray(data.paymentInstructions) ? data.paymentInstructions : prev.paymentInstructions
@@ -937,7 +946,7 @@ export default function App() {
   const handleOrderSuccess = (newOrder: Order) => {
     const normalizedOrder: Order = {
       ...newOrder,
-      method: 'bKash',
+      method: newOrder.method === 'Nagad' ? 'Nagad' : 'bKash',
       status: 'Pending',
     };
     setOrders((prev) => [normalizedOrder, ...prev.filter((o) => o.id !== normalizedOrder.id)]);

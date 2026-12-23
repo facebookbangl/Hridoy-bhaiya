@@ -29,12 +29,15 @@ const DEFAULT_PAYMENT_SETTINGS = {
   bkash: '01312452160',
   bkashType: 'Personal',
   bkashMethod: 'Send Money',
+  nagad: '01823371501',
+  nagadType: 'Personal',
+  nagadMethod: 'Send Money',
   whatsappNumber: '01356149398',
   paymentCountdownSeconds: 15,
   paymentInstructions: [
-    'প্রদর্শিত অফিসিয়াল bKash Personal নম্বরের পাশের "Copy Number" বাটনে চাপ দিয়ে নম্বরটি কপি করুন।',
-    'আপনার bKash অ্যাপ ওপেন করে "Send Money" অপশন ব্যবহার করে নির্ধারিত টাকা পাঠান।',
-    'টাকা পাঠানোর পর প্রাপ্ত Transaction ID (TrxID) ইনপুট বক্সে সঠিকভাবে লিখে সাবমিট করুন।',
+    'পছন্দমতো অফিসিয়াল bKash Personal অথবা নগদ (Nagad) Personal অপশন সিলেক্ট করে "Copy Number" বাটনে চাপ দিয়ে নম্বরটি কপি করুন।',
+    'আপনার bKash বা Nagad অ্যাপ ওপেন করে অবশ্যই "Send Money" অপশন ব্যবহার করে নির্ধারিত টাকা পাঠান। ⚠️ Cash Out করবেন না।',
+    'পেমেন্ট সম্পন্ন হলে প্রাপ্ত Transaction ID (TrxID) ইনপুট বক্সে সঠিকভাবে লিখে সাবমিট করুন অথবা পেমেন্টের স্ক্রিনশট পাঠান।',
     'সাবমিট করার পর কাউন্টডাউন টাইমার শেষ হওয়া পর্যন্ত অপেক্ষা করুন—স্বয়ংক্রিয়ভাবে WhatsApp ওপেন হবে।',
     'WhatsApp-এ অ্যাডমিনের সাথে যোগাযোগ ও যাচাই সম্পন্ন হওয়ার পরই অ্যাকাউন্ট হস্তান্তর করা হবে।'
   ]
@@ -263,13 +266,16 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
 // PUBLIC APIS
 // ---------------------------------------------------------------------------
 
-// Public API: Get Payment Settings (bKash Personal only + Countdown Timer + WhatsApp)
+// Public API: Get Payment Settings (bKash & Nagad Personal + Countdown Timer + WhatsApp)
 app.get('/api/payment-settings', (_req: Request, res: Response) => {
   const settings = getStoredPaymentSettings();
   res.json({
     bkash: settings.bkash || DEFAULT_PAYMENT_SETTINGS.bkash,
     bkashType: 'Personal',
     bkashMethod: 'Send Money',
+    nagad: settings.nagad || DEFAULT_PAYMENT_SETTINGS.nagad,
+    nagadType: 'Personal',
+    nagadMethod: 'Send Money',
     whatsappNumber: settings.whatsappNumber || DEFAULT_PAYMENT_SETTINGS.whatsappNumber,
     paymentCountdownSeconds: clampCountdownSeconds(settings.paymentCountdownSeconds),
     paymentInstructions:
@@ -324,7 +330,7 @@ app.post('/api/orders', (req: Request, res: Response) => {
     price: Math.round(parsedPrice),
     customerName: typeof body.customerName === 'string' && body.customerName.trim() ? body.customerName.trim().slice(0, 60) : 'Customer',
     senderNumber: typeof body.senderNumber === 'string' ? body.senderNumber.trim().slice(0, 20) : '',
-    method: 'bKash' as const,
+    method: body.method === 'Nagad' ? ('Nagad' as const) : ('bKash' as const),
     trxId: cleanTrxId,
     status: 'Pending' as const,
     timestamp: typeof body.timestamp === 'string' && body.timestamp.trim() ? body.timestamp.trim().slice(0, 60) : new Date().toLocaleString('bn-BD'),
@@ -674,6 +680,9 @@ app.get('/api/admin/payment-settings', requireAdminAuth, (_req: Request, res: Re
       bkash: settings.bkash || DEFAULT_PAYMENT_SETTINGS.bkash,
       bkashType: 'Personal',
       bkashMethod: 'Send Money',
+      nagad: settings.nagad || DEFAULT_PAYMENT_SETTINGS.nagad,
+      nagadType: 'Personal',
+      nagadMethod: 'Send Money',
       whatsappNumber: settings.whatsappNumber || DEFAULT_PAYMENT_SETTINGS.whatsappNumber,
       paymentCountdownSeconds: clampCountdownSeconds(settings.paymentCountdownSeconds),
       paymentInstructions:
@@ -684,18 +693,27 @@ app.get('/api/admin/payment-settings', requireAdminAuth, (_req: Request, res: Re
   });
 });
 
-// Admin API: Update Payment Settings (Authenticated & Validated - bKash Personal only + Timer + WhatsApp)
+// Admin API: Update Payment Settings (Authenticated & Validated - bKash & Nagad Personal + Timer + WhatsApp)
 app.post('/api/admin/payment-settings', requireAdminAuth, (req: Request, res: Response) => {
-  const { bkash, whatsappNumber, paymentCountdownSeconds, paymentInstructions } = req.body || {};
+  const { bkash, nagad, whatsappNumber, paymentCountdownSeconds, paymentInstructions } = req.body || {};
 
   const phoneRegex = /^01[3-9]\d{8}$/;
+  const currentSettings = getStoredPaymentSettings();
   const cleanBkash = String(bkash || '').trim();
-  const cleanWhatsapp = String(whatsappNumber || getStoredPaymentSettings().whatsappNumber || DEFAULT_PAYMENT_SETTINGS.whatsappNumber).trim();
+  const cleanNagad = String(nagad ?? currentSettings.nagad ?? DEFAULT_PAYMENT_SETTINGS.nagad).trim();
+  const cleanWhatsapp = String(whatsappNumber || currentSettings.whatsappNumber || DEFAULT_PAYMENT_SETTINGS.whatsappNumber).trim();
 
   if (!phoneRegex.test(cleanBkash)) {
     return res.status(400).json({
       success: false,
       error: 'অকার্যকর bKash নম্বর! সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01312452160)।'
+    });
+  }
+
+  if (cleanNagad && !phoneRegex.test(cleanNagad)) {
+    return res.status(400).json({
+      success: false,
+      error: 'অকার্যকর নগদ (Nagad) নম্বর! সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01823371501)।'
     });
   }
 
@@ -719,11 +737,13 @@ app.post('/api/admin/payment-settings', requireAdminAuth, (req: Request, res: Re
     ? paymentInstructions.map((line: unknown) => String(line || '').trim()).filter(Boolean)
     : [];
 
-  const currentSettings = getStoredPaymentSettings();
   const updatedSettings = {
     bkash: cleanBkash,
     bkashType: 'Personal',
     bkashMethod: 'Send Money',
+    nagad: cleanNagad || DEFAULT_PAYMENT_SETTINGS.nagad,
+    nagadType: 'Personal',
+    nagadMethod: 'Send Money',
     whatsappNumber: cleanWhatsapp,
     paymentCountdownSeconds: cleanCountdown,
     paymentInstructions:
@@ -872,6 +892,7 @@ app.post('/api/ai-chat', async (req: Request, res: Response) => {
   const mergedContext = {
     ...(siteContext && typeof siteContext === 'object' ? siteContext : {}),
     bkash: paymentSettings.bkash || siteContext?.bkash,
+    nagad: paymentSettings.nagad || siteContext?.nagad,
     whatsappNumber: paymentSettings.whatsappNumber || siteContext?.whatsappNumber,
   };
 

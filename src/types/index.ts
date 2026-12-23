@@ -35,6 +35,9 @@ export interface PaymentSettings {
   bkash: string;
   bkashType: 'Personal';
   bkashMethod: 'Send Money';
+  nagad?: string;
+  nagadType?: 'Personal';
+  nagadMethod?: 'Send Money';
   whatsappNumber: string;
   paymentCountdownSeconds: number;
   paymentInstructions: string[];
@@ -107,7 +110,7 @@ export interface Order {
   price: number;
   customerName: string;
   senderNumber: string;
-  method: 'bKash';
+  method: 'bKash' | 'Nagad';
   trxId: string;
   status: OrderStatus;
   timestamp: string;
