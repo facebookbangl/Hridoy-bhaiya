@@ -105,8 +105,20 @@ export default function App() {
           : 15;
 
         // Keep both bKash Personal (01312452160) and Nagad Personal (01823371501) active
-        const resolvedBkash = saved.bkash || initialSiteSettings.bkash;
-        const resolvedNagad = saved.nagad || initialSiteSettings.nagad;
+        // Migrate legacy saved Nagad number (01722782496) to current official 01823371501
+        const bkashStr = String(saved.bkash || '').replace(/\s+/g, '');
+        const resolvedBkash = bkashStr || initialSiteSettings.bkash;
+        const nagadStr = String(saved.nagad || '').replace(/\s+/g, '');
+        const nagadDigits = nagadStr.replace(/[^0-9]/g, '');
+        const nagadMigrated = safeGetItem('zp_nagad_01823371501_v1') === 'true';
+        const isLegacyNagad = nagadDigits === '01722782496' || nagadDigits === '8801722782496' || nagadDigits === '1722782496';
+        const resolvedNagad =
+          !nagadStr || (!nagadMigrated && isLegacyNagad) || nagadDigits.includes('1700000000')
+            ? initialSiteSettings.nagad
+            : nagadStr;
+        if (!nagadMigrated) {
+          safeSetItem('zp_nagad_01823371501_v1', 'true');
+        }
         saved.bkash = resolvedBkash;
         saved.nagad = resolvedNagad;
         if (typeof saved.noticeText === 'string') {
@@ -323,7 +335,7 @@ export default function App() {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 3500);
 
-    fetch('/api/payment-settings', { signal: controller.signal })
+    fetch('/api/payment-settings', { signal: controller.signal, cache: 'no-store' })
       .then((res) => {
         clearTimeout(timeout);
         const contentType = res.headers.get('content-type') || '';
@@ -336,12 +348,18 @@ export default function App() {
         if (!data || typeof data !== 'object') return;
         const rawTimer = Math.round(Number(data.paymentCountdownSeconds));
         const clampedTimer = Number.isFinite(rawTimer) ? Math.min(30, Math.max(10, rawTimer)) : undefined;
+        const apiNagad = String(data.nagad || '').replace(/\s+/g, '');
+        const apiNagadDigits = apiNagad.replace(/[^0-9]/g, '');
+        const safeNagad =
+          apiNagad && apiNagadDigits !== '01722782496' && apiNagadDigits !== '8801722782496'
+            ? apiNagad
+            : initialSiteSettings.nagad;
         setSettings((prev) => ({
           ...prev,
           bkash: data.bkash || prev.bkash || initialSiteSettings.bkash,
           bkashType: 'Personal',
           bkashMethod: 'Send Money',
-          nagad: data.nagad || prev.nagad || initialSiteSettings.nagad,
+          nagad: safeNagad,
           nagadType: 'Personal',
           nagadMethod: 'Send Money',
           whatsappNumber: data.whatsappNumber || prev.whatsappNumber,

@@ -185,6 +185,20 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [settingsFeedback, setSettingsFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [notice, setNotice] = useState(settings.noticeText);
 
+  // Keep payment number fields synced with latest hydrated settings when modal opens
+  useEffect(() => {
+    if (!isOpen) return;
+    setBkash(settings.bkash || '01312452160');
+    setNagad(settings.nagad || '01823371501');
+    if (settings.whatsappNumber && !settings.whatsappNumber.includes('1700000000')) {
+      setWaNum(settings.whatsappNumber);
+    }
+    setPaymentCountdownSeconds(clampCountdownSeconds(settings.paymentCountdownSeconds));
+    if (Array.isArray(settings.paymentInstructions) && settings.paymentInstructions.length > 0) {
+      setPaymentInstructions(settings.paymentInstructions);
+    }
+  }, [isOpen, settings.bkash, settings.nagad, settings.whatsappNumber, settings.paymentCountdownSeconds, settings.paymentInstructions]);
+
   // Islamic Welcome Popup Form States
   const [welcomePopupEnabled, setWelcomePopupEnabled] = useState<boolean>(settings.welcomePopupEnabled ?? true);
   const [welcomePopupBadge, setWelcomePopupBadge] = useState<string>(settings.welcomePopupBadge || '✨ বিশেষ সম্মানজনক অফার ✨');
