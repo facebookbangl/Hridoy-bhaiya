@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Shield, Flame, Sparkles, CheckCircle2, Share2,
-  Image as ImageIcon, Video
+  Image as ImageIcon, Video, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import { Account } from '../types';
 import { extractYouTubeId } from '../utils/mediaStorage';
@@ -22,9 +22,28 @@ export const AccountCard: React.FC<AccountCardProps> = React.memo(({
   onViewDetails,
   onShare,
 }) => {
-  const imageCount = account.images?.length || 1;
+  const photos = account.images && account.images.length > 0 ? account.images : [account.image];
+  const imageCount = photos.length;
+  const [photoIndex, setPhotoIndex] = useState(0);
   const hasVideo = Boolean(account.videoUrl);
   const ytId = account.videoUrl ? extractYouTubeId(account.videoUrl) : null;
+
+  useEffect(() => {
+    setPhotoIndex(0);
+  }, [account.id]);
+
+  const safePhotoIndex = photoIndex < photos.length ? photoIndex : 0;
+  const activeImage = photos[safePhotoIndex] || account.image;
+
+  const handlePrevPhoto = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setPhotoIndex((prev) => (prev - 1 + photos.length) % photos.length);
+  };
+
+  const handleNextPhoto = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setPhotoIndex((prev) => (prev + 1) % photos.length);
+  };
 
   const isPending = account.status === 'pending';
   const isSold = Boolean(account.sold || account.status === 'sold');
@@ -56,8 +75,8 @@ export const AccountCard: React.FC<AccountCardProps> = React.memo(({
           onClick={() => onViewDetails(account)}
         >
           <img
-            src={account.image}
-            alt={account.title}
+            src={activeImage}
+            alt={`${account.title} - ছবি ${safePhotoIndex + 1}`}
             loading={eagerLoad ? 'eager' : 'lazy'}
             decoding="async"
             width="480"
@@ -75,6 +94,34 @@ export const AccountCard: React.FC<AccountCardProps> = React.memo(({
               }
             }}
           />
+
+          {imageCount > 1 && !isSold && !isPending && (
+            <>
+              <button
+                type="button"
+                onClick={handlePrevPhoto}
+                className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/80 hover:bg-[#ff2a85] text-white border border-white/35 flex items-center justify-center shadow-lg cursor-pointer active:scale-95 transition-colors touch-manipulation"
+                aria-label="আগের ছবি"
+                title="আগের ছবি"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={handleNextPhoto}
+                className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/80 hover:bg-[#ff2a85] text-white border border-white/35 flex items-center justify-center shadow-lg cursor-pointer active:scale-95 transition-colors touch-manipulation"
+                aria-label="পরের ছবি"
+                title="পরের ছবি"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+
+              <span className="absolute bottom-2 right-2 z-20 bg-black/80 text-white text-[11px] font-bold px-2 py-0.5 rounded-md border border-white/20 font-mono pointer-events-none">
+                {safePhotoIndex + 1} / {imageCount}
+              </span>
+            </>
+          )}
 
           {isSold ? (
             <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-10">

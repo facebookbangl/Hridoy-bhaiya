@@ -38,6 +38,89 @@ export const initialSiteSettings: SiteSettings = {
 
 export const initialAccounts: Account[] = [
   {
+    id: "ff_direct_22",
+    code: "FF-122",
+    title: "🔥 ৭ বছরের পুরাতন (7 YEARS OLD) প্রিমিয়াম অ্যাকাউন্ট! | Lv.75 • 6 Evo • Prime 5 • মাত্র ৪,৫০০ টাকা! | ZERO POINT FF",
+    level: 75,
+    evo: 6,
+    emotes: 76,
+    primeLevel: 5,
+    price: 4500,
+    image: "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.02_PM_e181885b.jpeg",
+    images: [
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.02_PM_e181885b.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.30_PM_684a3cd4.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.16_PM_61eb7f2d.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.31_PM_e807b033.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.32_PM_39608d71.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.11_PM_bb3bd3e1.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.13_PM_5d74643a.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.33_PM_850e56a7.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.34_PM_18b41e76.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.35_PM_04ac6780.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.36_PM_36b26d70.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.37_PM_a9ac275f.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.39_PM_63d29e38.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.39_PM__1__909e6674.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.41_PM_7f60207f.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.42_PM_28fe7fb3.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.44_PM_8a586d70.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.24_PM_2b103f62.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.49_PM_cfba7b28.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.03_PM_b4a439eb.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.07_PM_56b0c287.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.10_PM_d0990b9d.jpeg",
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_1.36.48_PM_bb629d0c.jpeg"
+    ],
+    sold: false,
+    status: "available",
+    server: "Bangladesh",
+    featured: true,
+    description: `🔥 আসসালামু আলাইকুম ❤️
+যারা আসল পুরাতন (OLD ACCOUNT) Free Fire আইডি খুঁজছেন, তাদের জন্য দারুণ সুযোগ! মাত্র ৪,৫০০ টাকায় পাচ্ছেন ৭ বছরের পুরাতন (7 YEARS OLD) প্রিমিয়াম অ্যাকাউন্ট!
+
+🏆 প্রধান হাইলাইট: ৭ বছরের পুরাতন (7 YEARS OLD) অ্যাকাউন্ট!
+✅ প্রোফাইলে 7 YEARS OLD ব্যাজ যুক্ত (অনেক রেয়ার পুরাতন আইডি)
+✅ Account Code: FF-122
+✅ UID: 1162611280
+✅ In-Game Name: ♛TGR×Hosen♛
+✅ Level: 75 | Likes: 15,676+
+✅ Diamonds: 646+ | Gold: 89,093
+✅ CS Rank: S40 (3★) | 25 Heroic Emblem | Rusher 2
+
+👑 Prime & Membership:
+💎 Prime Level: 5 (58,070/60,000 — Prime 6 থেকে মাত্র ১,৯৩০ ডায়মন্ড দূরে; মেম্বারশিপ স্ক্রিনশটে 58,170/60,000)
+📅 Monthly Membership: অ্যাক্টিভ আছে (স্ক্রিনশট অনুযায়ী ৩৮ দিন ৬ ঘণ্টা বাকি)
+
+🔫 ওয়েপন গ্যালারি (মোট ৫০৯টি স্কিন):
+🔥 ৬টি Artifact / Evo গান (১টি Lv.4 + ৫টি Lv.3)
+⚡ ৮৯টি Mythic স্কিন
+⚡ ১৪২টি Epic স্কিন
+⚡ ২৬০টি Rare স্কিন
+⚡ ১২টি Uncommon স্কিন
+
+👕 ভল্ট ও ওল্ড রেয়ার কালেকশন:
+✔️ ১৯১টি Outfits | ২১৩টি Hair | ১৬৪টি Masks | ৪৫টি Facepaint
+✔️ ৩৯৫টি Tops | ২৯২টি Bottoms | ২৫৪টি Shoes | ৪টি Others
+✔️ ওল্ড রেয়ার আইটেম: Old Man's Mask (সাদা দাড়ি), Season 10 Gold Shirt, 1st Edition, Bunny, Modern Jazz Shoes
+✔️ জনপ্রিয় কোলাবরেশন: Blue Lock, Jujutsu Kaisen, Naruto Shippuden, Demon Slayer
+
+🎭 ইমোট, অ্যানিমেশন ও ফিনিশার:
+✔️ ৭৬টি ইমোট (Drum Jam, Cobra Bike, Flag, CR7, Booyah ইত্যাদি)
+✔️ ৭টি Arrival Animation (Cosmic Ruler, Jujutsu Kaisen, Naruto Nine-Tails, Lamborghini ইত্যাদি)
+✔️ ২টি Finishing Move / Posture (Pride Judgment equipped)
+✔️ ১টি Skill Skin
+✔️ আকর্ষণীয় গ্লুওয়াল কালেকশন (Demon Slayer, 7th Anniversary ও আরও অনেক)
+
+📸 মোট ২৩টি আসল স্ক্রিনশট সংযুক্ত আছে — প্রতিটি ডিটেইল দেখে নিতে পারবেন।
+
+💰 দাম মাত্র: ৪,৫০০ টাকা!
+📩 আগ্রহীরা এখনই অর্ডার করুন অথবা WhatsApp-এ যোগাযোগ করুন: 01356149398
+
+❤️ ZERO POINT FF
+বিশ্বাসই আমাদের শক্তি।`
+  },
+  {
     id: "ff_direct_21",
     code: "FF-121",
     title: "🔥 ৫টি EVO MAX + ১৮টি EVO | ৭২০ দিন+ মেম্বারশিপ | মাত্র ১০,৫০০ টাকায় সুপার অ্যাকাউন্ট! 😍 | ZERO POINT FF",

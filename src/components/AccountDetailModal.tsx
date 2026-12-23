@@ -28,12 +28,41 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [activeMediaTab, setActiveMediaTab] = useState<'photos' | 'video'>('photos');
 
-  // Track Meta Pixel ViewContent event
+  // Compile full photo list (ensure fallback to account.image)
+  const photos = account ? (account.images && account.images.length > 0 ? account.images : [account.image]) : [];
+  const activeThumbRef = useRef<HTMLButtonElement | null>(null);
+
+  // Reset slider and track Meta Pixel ViewContent event when opening a different account
   useEffect(() => {
     if (account) {
+      setCurrentImageIndex(0);
+      setActiveMediaTab('photos');
       trackPixelViewContent(account);
     }
   }, [account?.id]);
+
+  // Keyboard navigation (ArrowLeft / ArrowRight / Escape)
+  useEffect(() => {
+    if (!account) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      } else if (activeMediaTab === 'photos' && photos.length > 1) {
+        if (e.key === 'ArrowLeft') {
+          setCurrentImageIndex((prev) => (prev - 1 + photos.length) % photos.length);
+        } else if (e.key === 'ArrowRight') {
+          setCurrentImageIndex((prev) => (prev + 1) % photos.length);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [account?.id, activeMediaTab, photos.length, onClose]);
+
+  // Keep active thumbnail visible in horizontal strip
+  useEffect(() => {
+    activeThumbRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [currentImageIndex]);
 
   // Touch Swipe tracking for mobile image slider
   const touchStartX = useRef<number | null>(null);
@@ -48,9 +77,6 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
   // Direct WhatsApp fast order link
   const directWaMessage = formatAccountWhatsAppOrderMessage(account);
   const directWaUrl = formatWhatsAppUrl(whatsappNumber, directWaMessage);
-
-  // Compile full photo list (ensure fallback to account.image)
-  const photos = account.images && account.images.length > 0 ? account.images : [account.image];
 
   const onTouchStart = (e: React.TouchEvent) => {
     touchEndX.current = null;
@@ -143,11 +169,11 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
         )}
 
         {/* MAIN MEDIA DISPLAY AREA */}
-        <div className="relative w-full bg-[#0c0610] overflow-hidden select-none">
+        <div className="relative w-full shrink-0 bg-[#0c0610] overflow-hidden select-none">
           {activeMediaTab === 'photos' ? (
             /* ================= SWIPEABLE IMAGE SLIDER ================= */
             <div 
-              className="relative w-full h-64 sm:h-96 flex items-center justify-center bg-black/60 touch-pan-y"
+              className="relative w-full h-64 sm:h-96 shrink-0 flex items-center justify-center bg-black/60 touch-pan-y"
               onTouchStart={onTouchStart}
               onTouchMove={onTouchMove}
               onTouchEnd={onTouchEnd}
@@ -157,42 +183,46 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
                 key={photos[currentImageIndex]}
                 src={photos[currentImageIndex]}
                 alt={`${account.title} - ছবি ${currentImageIndex + 1}`}
-                className="w-full h-full object-contain sm:object-cover transition-opacity duration-300"
+                className="w-full h-full object-contain transition-opacity duration-200"
               />
 
               {/* Gradient Scrim */}
-              <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/80 via-transparent to-black/30" />
+              <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/75 via-transparent to-black/25" />
 
-              {/* Navigation Left / Right Buttons (Desktop & Tablet) */}
+              {/* Navigation Left / Right Buttons */}
               {photos.length > 1 && (
                 <>
                   <button
+                    type="button"
                     onClick={handlePrevImage}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/60 hover:bg-black/90 text-white border border-white/20 transition-all cursor-pointer shadow-lg active:scale-95"
-                    aria-label="Previous photo"
+                    className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/80 hover:bg-[#ff2a85] text-white border border-white/40 flex items-center justify-center transition-colors cursor-pointer shadow-lg active:scale-95 touch-manipulation"
+                    aria-label="আগের ছবি"
+                    title="আগের ছবি"
                   >
-                    <ChevronLeft className="w-5 h-5" />
+                    <ChevronLeft className="w-6 h-6" />
                   </button>
 
                   <button
+                    type="button"
                     onClick={handleNextImage}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-2 rounded-full bg-black/60 hover:bg-black/90 text-white border border-white/20 transition-all cursor-pointer shadow-lg active:scale-95"
-                    aria-label="Next photo"
+                    className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/80 hover:bg-[#ff2a85] text-white border border-white/40 flex items-center justify-center transition-colors cursor-pointer shadow-lg active:scale-95 touch-manipulation"
+                    aria-label="পরের ছবি"
+                    title="পরের ছবি"
                   >
-                    <ChevronRight className="w-5 h-5" />
+                    <ChevronRight className="w-6 h-6" />
                   </button>
                 </>
               )}
 
               {/* Bottom Image Counter & Mobile Swipe Hint */}
-              <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-xs pointer-events-none">
-                <span className="bg-black/80 px-2.5 py-1 rounded-md text-white border border-white/10 font-mono text-[11px] font-bold">
+              <div className="absolute bottom-3 left-3 right-3 z-10 flex items-center justify-between text-xs pointer-events-none">
+                <span className="bg-black/85 px-2.5 py-1 rounded-md text-white border border-white/20 font-mono text-[11px] font-bold">
                   {currentImageIndex + 1} / {photos.length}
                 </span>
 
                 {photos.length > 1 && (
-                  <span className="hidden sm:inline-block bg-black/75 px-2.5 py-1 rounded-md text-zinc-200 border border-white/10 text-[10px]">
-                    ← কীবোর্ড বা সোয়াইপ করুন →
+                  <span className="bg-black/75 px-2.5 py-1 rounded-md text-zinc-200 border border-white/15 text-[11px]">
+                    ← বাটন বা সোয়াইপ করে ছবি বদলান →
                   </span>
                 )}
               </div>
@@ -221,27 +251,57 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
 
           {/* Bottom Thumbnails Strip for 1-Tap Switching (If more than 1 image) */}
           {activeMediaTab === 'photos' && photos.length > 1 && (
-            <div className="p-2.5 bg-black/70 border-t border-white/10 flex items-center gap-2 overflow-x-auto">
-              {photos.map((imgUrl, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => setCurrentImageIndex(idx)}
-                  className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
-                    currentImageIndex === idx
-                      ? 'border-[#ff2a85] shadow-[0_0_12px_rgba(255,42,133,0.5)] scale-105'
-                      : 'border-white/15 opacity-60 hover:opacity-100'
-                  }`}
-                >
-                  <img
-                    src={imgUrl}
-                    alt={`Thumb ${idx + 1}`}
-                    className="w-full h-full object-cover"
-                  />
-                  <span className="absolute bottom-0 right-0 bg-black/80 text-[9px] text-white px-1 font-mono">
-                    {idx + 1}
-                  </span>
-                </button>
-              ))}
+            <div className="p-2.5 bg-black/75 border-t border-white/10 space-y-2">
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-semibold text-[#d8b4d8]">
+                  সব ছবি ({photos.length}টি) — ট্যাপ করে পরিবর্তন করুন
+                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handlePrevImage}
+                    className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-[#ff2a85] text-white text-[11px] font-semibold flex items-center gap-0.5 cursor-pointer border border-white/15 transition-colors touch-manipulation"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>আগের</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNextImage}
+                    className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-[#ff2a85] text-white text-[11px] font-semibold flex items-center gap-0.5 cursor-pointer border border-white/15 transition-colors touch-manipulation"
+                  >
+                    <span>পরের</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                {photos.map((imgUrl, idx) => (
+                  <button
+                    key={idx}
+                    ref={currentImageIndex === idx ? activeThumbRef : null}
+                    type="button"
+                    onClick={() => setCurrentImageIndex(idx)}
+                    className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden shrink-0 border-2 transition-colors cursor-pointer ${
+                      currentImageIndex === idx
+                        ? 'border-[#ff2a85] opacity-100'
+                        : 'border-white/15 opacity-60 hover:opacity-100'
+                    }`}
+                    aria-label={`ছবি ${idx + 1} দেখুন`}
+                  >
+                    <img
+                      src={imgUrl}
+                      alt={`Thumb ${idx + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="absolute bottom-0 right-0 bg-black/85 text-[9px] text-white px-1 font-mono">
+                      {idx + 1}
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -317,7 +377,7 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
                 <KeyRound className="w-3.5 h-3.5 text-[#ff2a85]" />
                 <span>কালেকশন ও আইটেম বিবরণ</span>
               </h4>
-              <p className="text-sm text-[#d8b4d8] leading-relaxed">
+              <p className="text-sm text-[#d8b4d8] leading-relaxed whitespace-pre-line">
                 {account.description}
               </p>
             </div>

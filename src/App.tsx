@@ -36,6 +36,36 @@ import { formatWhatsAppUrl, OFFICIAL_WHATSAPP_NUMBER } from './utils/whatsapp';
 import { initMetaPixel, trackPixelPageView, trackPixelSearch } from './utils/metaPixel';
 import { safeGetItem, safeSetItem, safeGetJSON, safeSetJSON, safeSessionSet } from './utils/safeStorage';
 
+const extractPrimeLevel = (acc: Account): number => {
+  if (typeof acc.primeLevel === 'number') return acc.primeLevel;
+  const text = `${acc.title || ''} ${acc.description || ''}`;
+  const match = text.match(/Prime\s*([0-9]+)/i);
+  return match ? parseInt(match[1], 10) : 0;
+};
+
+// Scores accounts so the strongest/rarest accounts naturally float to the top
+const getAccountQualityScore = (acc: Account): number => {
+  const evo = Number(acc.evo) || 0;
+  const level = Number(acc.level) || 0;
+  const emotes = Number(acc.emotes) || 0;
+  const prime = extractPrimeLevel(acc);
+  const price = Number(acc.price) || 0;
+  const text = `${acc.title || ''} ${acc.description || ''}`;
+  const isSpecialRare = /7\s*YEARS\s*OLD|EVO\s*MAX|OLD\s*ACCOUNT/i.test(text);
+  const hasRichGallery = (acc.images?.length || 0) >= 5;
+
+  return (
+    evo * 12 +
+    prime * 10 +
+    Math.max(0, level - 55) * 2.5 +
+    Math.min(emotes, 180) * 0.4 +
+    Math.min(price / 1000, 30) * 1.5 +
+    (isSpecialRare ? 15 : 0) +
+    (hasRichGallery ? 8 : 0) +
+    (acc.featured ? 5 : 0)
+  );
+};
+
 export default function App() {
   // Safe storage persisted state with bulletproof error boundaries & memory fallbacks
   const [settings, setSettings] = useState<SiteSettings>(() => {
@@ -166,10 +196,17 @@ export default function App() {
 
         let combined = missingInitial.length > 0 ? [...missingInitial, ...validAccounts] : validAccounts;
 
-        // Low-budget accounts should be at the top
+        // Best accounts should appear at the top (available before pending/sold)
         combined.sort((a: any, b: any) => {
-          if (a.sold !== b.sold) return a.sold ? 1 : -1;
-          return (a.price || 0) - (b.price || 0);
+          const aSold = Boolean(a.sold || a.status === 'sold');
+          const bSold = Boolean(b.sold || b.status === 'sold');
+          if (aSold !== bSold) return aSold ? 1 : -1;
+          const aPending = a.status === 'pending';
+          const bPending = b.status === 'pending';
+          if (aPending !== bPending) return aPending ? 1 : -1;
+          const scoreDiff = getAccountQualityScore(b) - getAccountQualityScore(a);
+          if (scoreDiff !== 0) return scoreDiff;
+          return (b.price || 0) - (a.price || 0);
         });
         accountsModified = true;
 
@@ -230,7 +267,7 @@ export default function App() {
   // UI Interactive States & Smart Search Filters
   const [filterStatus, setFilterStatus] = useState<'all' | 'available' | 'pending' | 'sold'>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState<'price-asc' | 'featured' | 'price-desc' | 'level-desc' | 'newest'>('price-asc');
+  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'level-desc' | 'newest'>('featured');
   
   // Advanced Filter Drawer States
   const [minPrice, setMinPrice] = useState<number | ''>('');
@@ -726,10 +763,7 @@ export default function App() {
 
   // Helper to extract Prime level cleanly
   const getAccountPrimeLevel = useCallback((acc: Account): number => {
-    if (typeof acc.primeLevel === 'number') return acc.primeLevel;
-    const text = `${acc.title} ${acc.description || ''}`;
-    const match = text.match(/Prime\s*([0-9]+)/i);
-    return match ? parseInt(match[1], 10) : 0;
+    return extractPrimeLevel(acc);
   }, []);
 
   // Memoized account counts & price range to avoid redundant scans on every render
@@ -813,8 +847,12 @@ export default function App() {
           return numB - numA;
         }
         if (sortBy === 'price-desc') return (b.price || 0) - (a.price || 0);
+        if (sortBy === 'price-asc') return (a.price || 0) - (b.price || 0);
         if (sortBy === 'level-desc') return (b.level || 0) - (a.level || 0);
-        return (a.price || 0) - (b.price || 0);
+        // Default ('featured'): best accounts first
+        const scoreDiff = getAccountQualityScore(b) - getAccountQualityScore(a);
+        if (scoreDiff !== 0) return scoreDiff;
+        return (b.price || 0) - (a.price || 0);
       });
   }, [accounts, filterStatus, minPrice, maxPrice, minLevel, minEvo, minPrime, searchQuery, sortBy, getAccountPrimeLevel]);
 
@@ -1087,11 +1125,11 @@ export default function App() {
                 onChange={(e) => setSortBy(e.target.value as any)}
                 className="h-10 px-3.5 rounded-2xl glass-input text-white text-xs font-medium focus:outline-none focus:border-[#ff2a85] cursor-pointer"
               >
-                <option value="price-asc" className="bg-[#150a1e] text-white">লো বাজেট প্রথমে (কম থেকে বেশি)</option>
+                <option value="featured" className="bg-[#150a1e] text-white">সেরা অ্যাকাউন্ট প্রথমে</option>
                 <option value="newest" className="bg-[#150a1e] text-white">নতুন তালিকাভুক্ত (Newest)</option>
-                <option value="featured" className="bg-[#150a1e] text-white">ফিচার্ড কালেকশন</option>
                 <option value="price-desc" className="bg-[#150a1e] text-white">হাই বাজেট (বেশি থেকে কম)</option>
                 <option value="level-desc" className="bg-[#150a1e] text-white">সর্বোচ্চ লেভেল</option>
+                <option value="price-asc" className="bg-[#150a1e] text-white">লো বাজেট (কম থেকে বেশি)</option>
               </select>
 
               {/* Search Box in Glass */}
