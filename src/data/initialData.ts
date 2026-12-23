@@ -38,6 +38,118 @@ export const initialSiteSettings: SiteSettings = {
 
 export const initialAccounts: Account[] = [
   {
+    id: "ff_direct_24",
+    code: "FF-124",
+    title: "🔥 PREMIUM FREE FIRE ID | Lv.75 • 14 Evo • 20,944+ Likes • 123 Emotes • 377 Hair • মাত্র ৩০,০০০ টাকা! | ZERO POINT FF",
+    level: 75,
+    evo: 14,
+    emotes: 123,
+    price: 30000,
+    image: "/assets/aistudio/WhatsApp_Image_2026-12-23_at_2.24.49_PM_8d31df1c.jpeg",
+    images: [
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_2.24.49_PM_8d31df1c.jpeg"
+    ],
+    videoUrl: "/assets/aistudio/WhatsApp_Video_2026-12-23_at_2.22.06_PM__1__08a0593c.mp4",
+    videoType: "direct",
+    sold: false,
+    status: "available",
+    server: "Bangladesh",
+    featured: true,
+    description: `🔥 PREMIUM FREE FIRE ID FOR SALE 🔥
+
+👑 একটি প্রিমিয়াম কোয়ালিটির Free Fire অ্যাকাউন্ট!
+
+🏆 Account Highlights:
+✅ Account Code: FF-124
+✅ Account Level: 75
+✅ Likes: 20,944+
+✅ Hair Collection: 377
+✅ Collection: 638
+✅ Trusted Deal
+
+🔫 ওয়েপন গ্যালারি (মোট ৬৭৫টি স্কিন):
+🔥 ১৪টি Artifact / Evo গান (ভিডিওতে একাধিক Lv.7 MAX সহ)
+⚡ ১১৯টি Mythic স্কিন
+⚡ ২০০টি Epic স্কিন
+⚡ ৩৩২টি Rare স্কিন
+⚡ ১০টি Uncommon স্কিন
+✔️ AWM - Furinkazan সহ দারুণ কালেকশন
+
+👕 ভল্ট ও প্রিমিয়াম ফ্যাশন কালেকশন:
+✔️ ৩২৪টি Outfits | ৩৭৭টি Hair | ২৯০টি Masks (Arctic Blue Mask, Zombified Samurai ইত্যাদি)
+✔️ ৮৫টি Facepaint | ৪৮০টি Pants (Classic Jazz Pants ইত্যাদি) | ৪৪১টি Shoes | ২২টি Others
+✔️ Money Heist (La Casa de Papel), Cobra সহ রেয়ার ও এক্সক্লুসিভ বান্ডেল কালেকশন
+
+🎭 ইমোট ও অ্যানিমেশন:
+✔️ ১২৩টি Rare Emotes (Juggle, Draco's Summon, Nailong Time, Drachen Tear, Kitten Accordion, Cobra Flag ইত্যাদি)
+✔️ ১৯টি Arrival Animations (Lamborghini Drift, Cloud Rider, Scourge Skeleton ইত্যাদি)
+✔️ Special Med Kit Posture সহ আরও এক্সক্লুসিভ আইটেম
+
+💰 Price: মাত্র ৩০,০০০ টাকা!
+📩 আগ্রহীরা দ্রুত অর্ডার করুন অথবা WhatsApp-এ যোগাযোগ করুন: 01356149398
+
+❤️ ZERO POINT FF
+বিশ্বাসই আমাদের শক্তি।`
+  },
+  {
+    id: "ff_direct_23",
+    code: "FF-123",
+    title: "👑 ULTRA PREMIUM FREE FIRE ID | PRIME 8 • PRO GINO MAX • Lv.83 • 17 Evo • 7+6 Years Old | মাত্র ৩৫,৫০০ টাকা! | ZERO POINT FF",
+    level: 83,
+    evo: 17,
+    emotes: 132,
+    primeLevel: 8,
+    price: 35500,
+    image: "/assets/aistudio/WhatsApp_Image_2026-12-23_at_2.30.22_PM_fe5f134b.jpeg",
+    images: [
+      "/assets/aistudio/WhatsApp_Image_2026-12-23_at_2.30.22_PM_fe5f134b.jpeg"
+    ],
+    videoUrl: "/assets/aistudio/WhatsApp_Video_2026-12-23_at_2.22.06_PM_56b96a68.mp4",
+    videoType: "direct",
+    sold: false,
+    status: "available",
+    server: "Bangladesh",
+    featured: true,
+    description: `👑 ULTRA PREMIUM FREE FIRE ID FOR SALE 🔥
+
+একটি অসাধারণ কালেকশনের প্রিমিয়াম Free Fire অ্যাকাউন্ট!
+
+🏆 Account Highlights:
+✅ Account Code: FF-123
+✅ PRIME 8
+✅ PRO GINO MAX
+✅ Account Level: 83
+✅ 125K+ Likes
+✅ Account Age: 7 Years + 6 Years (7 YEARS OLD + 6 YEARS OLD ব্যাজ যুক্ত)
+✅ Rare Badges & Exclusive Items
+
+🔫 ওয়েপন গ্যালারি (মোট ৭৪৬টি স্কিন):
+🔥 ১৭টি Artifact / Evo গান (ভিডিওতে একাধিক Lv.7 MAX সহ)
+⚡ ১৩৫টি Mythic স্কিন
+⚡ ২২৫টি Epic স্কিন
+⚡ ৩৫৭টি Rare স্কিন
+⚡ ১২টি Uncommon স্কিন
+
+👕 ভল্ট ও প্রিমিয়াম ফ্যাশন কালেকশন:
+✔️ 399 Fashion / Outfits
+✔️ 397 Hair | 316 Masks (Tribal Scarf ইত্যাদি)
+✔️ 758 Tops (White Shadow, Linear Theory ইত্যাদি)
+✔️ 538 Pants (Angelic Pants, Fluorescent Angelic Pants ইত্যাদি)
+✔️ 493 Shoes
+✔️ One Punch Man Suit ও আরও প্রিমিয়াম বান্ডেল কালেকশন
+
+🎭 ইমোট ও অ্যানিমেশন:
+✔️ 132 Emotes (FFWC Throne, Blade from Heart, Eat My Dust ইত্যাদি)
+✔️ 16 Arrival Animations (Cosmic Ruler, Golden Trail, Grand Debut, McLaren Speed & Style ইত্যাদি)
+✔️ Special Med Kit Posture সহ এক্সক্লুসিভ আইটেম
+
+💰 দাম মাত্র: ৩৫,৫০০ টাকা!
+📩 আগ্রহীরা দ্রুত অর্ডার করুন অথবা WhatsApp-এ যোগাযোগ করুন: 01356149398
+
+❤️ ZERO POINT FF
+বিশ্বাসই আমাদের শক্তি।`
+  },
+  {
     id: "ff_direct_22",
     code: "FF-122",
     title: "🔥 ৭ বছরের পুরাতন (7 YEARS OLD) প্রিমিয়াম অ্যাকাউন্ট! | Lv.75 • 6 Evo • Prime 5 • মাত্র ৪,৫০০ টাকা! | ZERO POINT FF",
