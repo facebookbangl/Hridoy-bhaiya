@@ -104,16 +104,15 @@ export default function App() {
           ? Math.min(30, Math.max(10, rawTimer))
           : 15;
 
-        // Ensure Nagad Personal default is present alongside bKash Personal (and migrate old bKash-only copy)
-        if (!saved.nagad) {
-          saved.nagad = initialSiteSettings.nagad;
-        }
-        if (typeof saved.noticeText === 'string' && /শুধুমাত্র bKash Personal/i.test(saved.noticeText)) {
+        // Switch active payment method strictly to Nagad Personal (01823371501)
+        saved.bkash = '';
+        saved.nagad = saved.nagad || initialSiteSettings.nagad;
+        if (typeof saved.noticeText === 'string' && /(bkash|বিকাশ)/i.test(saved.noticeText)) {
           saved.noticeText = initialSiteSettings.noticeText;
         }
         if (
           Array.isArray(saved.paymentInstructions) &&
-          saved.paymentInstructions.every((line: unknown) => !/(nagad|নগদ)/i.test(String(line)))
+          saved.paymentInstructions.some((line: unknown) => /(bkash|বিকাশ)/i.test(String(line)))
         ) {
           saved.paymentInstructions = initialSiteSettings.paymentInstructions;
         }
@@ -125,8 +124,7 @@ export default function App() {
         const mergedSettings: SiteSettings = { 
           ...initialSiteSettings, 
           ...saved,
-          bkashType: 'Personal',
-          bkashMethod: 'Send Money',
+          bkash: '',
           nagad: saved.nagad || initialSiteSettings.nagad,
           nagadType: 'Personal',
           nagadMethod: 'Send Money',
@@ -330,9 +328,7 @@ export default function App() {
         const clampedTimer = Number.isFinite(rawTimer) ? Math.min(30, Math.max(10, rawTimer)) : undefined;
         setSettings((prev) => ({
           ...prev,
-          bkash: data.bkash || prev.bkash,
-          bkashType: 'Personal',
-          bkashMethod: 'Send Money',
+          bkash: '',
           nagad: data.nagad || prev.nagad || initialSiteSettings.nagad,
           nagadType: 'Personal',
           nagadMethod: 'Send Money',
@@ -946,7 +942,7 @@ export default function App() {
   const handleOrderSuccess = (newOrder: Order) => {
     const normalizedOrder: Order = {
       ...newOrder,
-      method: newOrder.method === 'Nagad' ? 'Nagad' : 'bKash',
+      method: newOrder.method === 'bKash' ? 'bKash' : 'Nagad',
       status: 'Pending',
     };
     setOrders((prev) => [normalizedOrder, ...prev.filter((o) => o.id !== normalizedOrder.id)]);
