@@ -104,17 +104,25 @@ export default function App() {
           ? Math.min(30, Math.max(10, rawTimer))
           : 15;
 
-        // Switch active payment method strictly to Nagad Personal (01823371501)
-        saved.bkash = '';
-        saved.nagad = saved.nagad || initialSiteSettings.nagad;
-        if (typeof saved.noticeText === 'string' && /(bkash|বিকাশ)/i.test(saved.noticeText)) {
-          saved.noticeText = initialSiteSettings.noticeText;
+        // Keep both bKash Personal (01312452160) and Nagad Personal (01823371501) active
+        const resolvedBkash = saved.bkash || initialSiteSettings.bkash;
+        const resolvedNagad = saved.nagad || initialSiteSettings.nagad;
+        saved.bkash = resolvedBkash;
+        saved.nagad = resolvedNagad;
+        if (typeof saved.noticeText === 'string') {
+          const hasBkash = /(bkash|বিকাশ)/i.test(saved.noticeText);
+          const hasNagad = /(nagad|নগদ)/i.test(saved.noticeText);
+          if (!hasBkash || !hasNagad) {
+            saved.noticeText = initialSiteSettings.noticeText;
+          }
         }
-        if (
-          Array.isArray(saved.paymentInstructions) &&
-          saved.paymentInstructions.some((line: unknown) => /(bkash|বিকাশ)/i.test(String(line)))
-        ) {
-          saved.paymentInstructions = initialSiteSettings.paymentInstructions;
+        if (Array.isArray(saved.paymentInstructions)) {
+          const joined = saved.paymentInstructions.map((l: unknown) => String(l)).join(' ');
+          const hasBkash = /(bkash|বিকাশ)/i.test(joined);
+          const hasNagad = /(nagad|নগদ)/i.test(joined);
+          if (!hasBkash || !hasNagad) {
+            saved.paymentInstructions = initialSiteSettings.paymentInstructions;
+          }
         }
 
         // Ensure diamond top-up and automatic popups stay as configured
@@ -124,8 +132,10 @@ export default function App() {
         const mergedSettings: SiteSettings = { 
           ...initialSiteSettings, 
           ...saved,
-          bkash: '',
-          nagad: saved.nagad || initialSiteSettings.nagad,
+          bkash: resolvedBkash,
+          bkashType: 'Personal',
+          bkashMethod: 'Send Money',
+          nagad: resolvedNagad,
           nagadType: 'Personal',
           nagadMethod: 'Send Money',
           diamondTopUpEnabled: false,
@@ -328,7 +338,9 @@ export default function App() {
         const clampedTimer = Number.isFinite(rawTimer) ? Math.min(30, Math.max(10, rawTimer)) : undefined;
         setSettings((prev) => ({
           ...prev,
-          bkash: '',
+          bkash: data.bkash || prev.bkash || initialSiteSettings.bkash,
+          bkashType: 'Personal',
+          bkashMethod: 'Send Money',
           nagad: data.nagad || prev.nagad || initialSiteSettings.nagad,
           nagadType: 'Personal',
           nagadMethod: 'Send Money',
@@ -563,7 +575,7 @@ export default function App() {
   // Dynamic SEO & Structured Data (JSON-LD) Synchronization
   useEffect(() => {
     const defaultTitle = "ZERO POINT FF - ১০০% ট্রাস্টেড ফ্রি ফায়ার আইডি শপ";
-    const defaultDesc = "বাংলাদেশের ১০০% ট্রাস্টেড ফ্রি ফায়ার আইডি শপ। bKash Personal (Send Money) পেমেন্ট, দ্রুত ডেলিভারি ও সরাসরি হোয়াটসঅ্যাপ ডিল।";
+    const defaultDesc = "বাংলাদেশের ১০০% ট্রাস্টেড ফ্রি ফায়ার আইডি শপ। bKash ও নগদ Personal (Send Money) পেমেন্ট, দ্রুত ডেলিভারি ও সরাসরি হোয়াটসঅ্যাপ ডিল।";
     const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://zeropointff.com';
 
     let pageTitle = defaultTitle;

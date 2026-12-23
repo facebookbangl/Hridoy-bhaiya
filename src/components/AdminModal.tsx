@@ -165,6 +165,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     return num;
   });
   const [logoUrl, setLogoUrl] = useState(settings.logoUrl);
+  const [bkash, setBkash] = useState(settings.bkash || '01312452160');
   const [nagad, setNagad] = useState(settings.nagad || '01823371501');
   const [paymentCountdownSeconds, setPaymentCountdownSeconds] = useState<number>(() =>
     clampCountdownSeconds(settings.paymentCountdownSeconds)
@@ -173,9 +174,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     settings.paymentInstructions && settings.paymentInstructions.length > 0
       ? settings.paymentInstructions
       : [
-          "প্রদর্শিত অফিসিয়াল নগদ পার্সোনাল নম্বরের পাশের 'Copy Number' বাটনে চাপ দিয়ে নম্বরটি কপি করুন।",
-          "আপনার নগদ (Nagad) অ্যাপ ওপেন করে অবশ্যই 'Send Money' অপশন ব্যবহার করে নির্ধারিত টাকা পাঠান। ⚠️ Cash Out করবেন না।",
-          'পেমেন্ট সম্পন্ন হলে প্রাপ্ত Transaction ID (TrxID) ইনপুট বক্সে লিখে সাবমিট করুন অথবা পেমেন্টের স্ক্রিনশট আমাদের পাঠান।',
+          "পছন্দমতো অফিসিয়াল bKash Personal (01312452160) অথবা নগদ পার্সোনাল (01823371501) অপশন বেছে নিয়ে 'Copy Number' বাটনে চাপ দিয়ে নম্বরটি কপি করুন।",
+          "আপনার bKash বা নগদ (Nagad) অ্যাপ ওপেন করে অবশ্যই 'Send Money' অপশন ব্যবহার করে নির্ধারিত টাকা পাঠান। ⚠️ Cash Out করবেন না।",
+          'পেমেন্ট সম্পন্ন হলে প্রাপ্ত Transaction ID (TrxID) ইনপুট বক্সে সঠিকভাবে লিখে সাবমিট করুন অথবা পেমেন্টের স্ক্রিনশট আমাদের পাঠান।',
           'সাবমিট করার পর কাউন্টডাউন টাইমার শেষ হওয়া পর্যন্ত অপেক্ষা করুন—স্বয়ংক্রিয়ভাবে WhatsApp খুলবে।',
           'WhatsApp-এ নিজে Send চেপে অ্যাডমিনের সাথে যোগাযোগ ও যাচাই সম্পন্ন হলেই অ্যাকাউন্ট পাবেন।'
         ]
@@ -432,9 +433,19 @@ export const AdminModal: React.FC<AdminModalProps> = ({
     setSettingsFeedback(null);
 
     const phoneRegex = /^01[3-9]\d{8}$/;
+    const cleanBkash = bkash.trim();
     const cleanNagad = nagad.trim();
     const cleanWhatsapp = waNum.trim();
     const clampedTimer = clampCountdownSeconds(paymentCountdownSeconds);
+
+    if (!phoneRegex.test(cleanBkash)) {
+      setSettingsFeedback({
+        type: 'error',
+        message: 'অকার্যকর bKash নম্বর! সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01312452160)।'
+      });
+      onShowToast('সঠিক bKash নম্বর দিন!');
+      return;
+    }
 
     if (!phoneRegex.test(cleanNagad)) {
       setSettingsFeedback({
@@ -460,7 +471,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({
       ...settings,
       whatsappNumber: cleanWhatsapp,
       logoUrl: logoUrl.trim(),
-      bkash: '',
+      bkash: cleanBkash,
+      bkashType: 'Personal',
+      bkashMethod: 'Send Money',
       nagad: cleanNagad,
       nagadType: 'Personal',
       nagadMethod: 'Send Money',
@@ -491,6 +504,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
           Authorization: `Bearer ${adminToken}`
         },
         body: JSON.stringify({
+          bkash: cleanBkash,
           nagad: cleanNagad,
           whatsappNumber: cleanWhatsapp,
           paymentCountdownSeconds: clampedTimer,
@@ -508,7 +522,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
       onUpdateSettings(updatedData);
       setSettingsFeedback({
         type: 'success',
-        message: 'পেমেন্ট সেটিংস (নগদ পার্সোনাল, WhatsApp, কাউন্টডাউন টাইমার ও নির্দেশনা) সফলভাবে সংরক্ষিত হয়েছে!'
+        message: 'পেমেন্ট সেটিংস (bKash Personal, নগদ পার্সোনাল, WhatsApp, কাউন্টডাউন টাইমার ও নির্দেশনা) সফলভাবে সংরক্ষিত হয়েছে!'
       });
       onShowToast('পেমেন্ট ও সাইট সেটিংস সফলভাবে সংরক্ষিত হয়েছে!');
     } catch {
@@ -1538,25 +1552,48 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
                     <div>
                       <h4 className="font-bold text-sm sm:text-base text-white flex items-center gap-2">
-                        <CreditCard className="w-4 h-4 text-[#f7941d]" />
+                        <CreditCard className="w-4 h-4 text-[#ff2a85]" />
                         <span>Payment Settings (পেমেন্ট ব্যবস্থাপনা)</span>
                       </h4>
                       <p className="text-[11px] text-[#d8b4d8] mt-0.5">
-                        শুধুমাত্র নগদ পার্সোনাল (Send Money) সক্রিয়। সব পেমেন্ট যাচাই অ্যাডমিন দ্বারা ম্যানুয়ালি সম্পন্ন হয়।
+                        bKash Personal ও নগদ পার্সোনাল (Send Money) উভয়ই সক্রিয়। সব পেমেন্ট যাচাই অ্যাডমিন দ্বারা ম্যানুয়ালি সম্পন্ন হয়।
                       </p>
                     </div>
-                    <span className="text-[10px] px-2.5 py-1 rounded-md bg-orange-500/15 border border-orange-500/35 text-orange-200 font-semibold">
-                      Nagad Only · Manual Verification
+                    <span className="text-[10px] px-2.5 py-1 rounded-md bg-pink-500/15 border border-pink-500/35 text-pink-200 font-semibold">
+                      bKash & Nagad · Manual Verification
                     </span>
                   </div>
 
-                  {/* 1. Nagad Personal Number Edit & 2. WhatsApp Number Edit */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* 1. bKash Personal, 2. Nagad Personal & 3. WhatsApp Number Edit */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="p-3.5 rounded-xl bg-[#1f0a17] border border-[#e2136e]/40 space-y-2.5">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#e2136e]" />
+                          ১. bKash Personal
+                        </span>
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-[#e2136e]/20 text-pink-200 font-semibold whitespace-nowrap">
+                          Personal · Send Money
+                        </span>
+                      </div>
+                      <input
+                        type="tel"
+                        required
+                        value={bkash}
+                        onChange={(e) => setBkash(e.target.value)}
+                        placeholder="01312452160"
+                        className="w-full px-3.5 py-2.5 rounded-lg bg-black/60 border border-white/15 text-white font-mono text-sm tracking-wider focus:outline-none focus:border-[#e2136e]"
+                      />
+                      <span className="text-[10px] text-zinc-400 block">
+                        কাস্টমার চেকআউটে bKash Personal অপশনে এই নম্বরটি দেখতে পাবেন (Cash Out নয়)।
+                      </span>
+                    </div>
+
                     <div className="p-3.5 rounded-xl bg-[#1f1308] border border-[#f7941d]/40 space-y-2.5">
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-xs font-bold text-white flex items-center gap-1.5">
                           <span className="w-2.5 h-2.5 rounded-full bg-[#f7941d]" />
-                          ১. নগদ পার্সোনাল (Nagad)
+                          ২. নগদ পার্সোনাল (Nagad)
                         </span>
                         <span className="text-[10px] px-2 py-0.5 rounded bg-[#f7941d]/20 text-orange-200 font-semibold whitespace-nowrap">
                           Personal · Send Money
@@ -1571,7 +1608,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                         className="w-full px-3.5 py-2.5 rounded-lg bg-black/60 border border-white/15 text-white font-mono text-sm tracking-wider focus:outline-none focus:border-[#f7941d]"
                       />
                       <span className="text-[10px] text-zinc-400 block">
-                        কাস্টমার চেকআউটে শুধুমাত্র এই নগদ পার্সোনাল নম্বরটি দেখতে পাবেন (Cash Out নয়)।
+                        কাস্টমার চেকআউটে নগদ পার্সোনাল অপশনে এই নম্বরটি দেখতে পাবেন (Cash Out নয়)।
                       </span>
                     </div>
 
@@ -1579,7 +1616,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-xs font-bold text-white flex items-center gap-1.5">
                           <span className="w-2.5 h-2.5 rounded-full bg-[#25D366]" />
-                          ২. WhatsApp Number Edit
+                          ৩. WhatsApp Number Edit
                         </span>
                         <span className="text-[10px] px-2 py-0.5 rounded bg-[#25D366]/15 text-emerald-300 font-semibold whitespace-nowrap">
                           Auto Redirect Target
@@ -1925,7 +1962,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                 {/* Shortcut Notice linking to Payment Settings Tab */}
                 <div className="p-3.5 rounded-xl bg-[#e2136e]/10 border border-[#e2136e]/35 flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs text-pink-100">
-                    <strong>পেমেন্ট সেটিংস:</strong> নগদ পার্সোনাল (<span className="font-mono">{nagad}</span>), টাইমার (<span className="font-mono">{paymentCountdownSeconds}s</span>) ও TrxID রেকর্ড আলাদা ট্যাবে গুছিয়ে রাখা হয়েছে।
+                    <strong>পেমেন্ট সেটিংস:</strong> bKash Personal (<span className="font-mono">{bkash}</span>), নগদ পার্সোনাল (<span className="font-mono">{nagad}</span>), টাইমার (<span className="font-mono">{paymentCountdownSeconds}s</span>) ও TrxID রেকর্ড আলাদা ট্যাবে গুছিয়ে রাখা হয়েছে।
                   </div>
                   <button
                     type="button"

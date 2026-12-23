@@ -39,7 +39,8 @@ export const DiamondTopUpModal: React.FC<DiamondTopUpModalProps> = ({
     message?: string;
   }>({ status: 'idle' });
 
-  // Single bKash Personal payment method
+  // Dual bKash Personal & Nagad Personal payment method
+  const [selectedMethod, setSelectedMethod] = useState<'bKash' | 'Nagad'>('bKash');
   const [customerName, setCustomerName] = useState('');
   const [senderNumber, setSenderNumber] = useState('');
   const [trxId, setTrxId] = useState('');
@@ -87,9 +88,11 @@ export const DiamondTopUpModal: React.FC<DiamondTopUpModalProps> = ({
 
   if (!isOpen) return null;
 
+  const isBkash = selectedMethod === 'bKash';
   const currentPayment = {
-    method: 'Nagad' as const,
-    number: settings.nagad || '01823371501',
+    method: selectedMethod,
+    label: isBkash ? 'bKash Personal' : 'নগদ পার্সোনাল (Nagad)',
+    number: isBkash ? settings.bkash || '01312452160' : settings.nagad || '01823371501',
     type: 'Personal',
     methodName: 'Send Money',
   };
@@ -110,7 +113,7 @@ export const DiamondTopUpModal: React.FC<DiamondTopUpModalProps> = ({
         document.body.removeChild(el);
       }
       setCopiedNumber(true);
-      onShowToast('নগদ পার্সোনাল নম্বর কপি করা হয়েছে!');
+      onShowToast(`${currentPayment.label} নম্বর কপি করা হয়েছে!`);
       setTimeout(() => setCopiedNumber(false), 2000);
     } catch {
       onShowToast('নম্বর কপি করতে ব্যর্থ হয়েছে। ম্যানুয়ালি কপি করুন।');
@@ -219,7 +222,7 @@ export const DiamondTopUpModal: React.FC<DiamondTopUpModalProps> = ({
       accountId: selectedPackage.id,
       accountCode: selectedPackage.name,
       price: verifiedPrice,
-      method: 'Nagad',
+      method: selectedMethod,
       customerName: customerName.trim() || 'সম্মানিত গেমার',
       senderNumber: cleanSender,
       trxId: cleanTrx,
@@ -241,7 +244,8 @@ export const DiamondTopUpModal: React.FC<DiamondTopUpModalProps> = ({
 প্যাকেজ: ${selectedPackage.name}
 মূল্য: ${verifiedPrice} ৳
 প্লেয়ার UID: ${cleanUid}${playerName ? `\nগেম নাম: ${playerName}` : ''}
-পেমেন্ট মাধ্যম: নগদ পার্সোনাল (Send Money)
+পেমেন্ট মাধ্যম: ${isBkash ? 'bKash Personal (Send Money)' : 'নগদ পার্সোনাল (Send Money)'}
+পেমেন্ট নম্বর: ${currentPayment.number}
 প্রেরকের নম্বর: ${cleanSender}
 Transaction ID (TrxID): ${cleanTrx}
 অবস্থা: Pending (অ্যাডমিন যাচাইয়ের অপেক্ষায়)
@@ -518,13 +522,13 @@ Transaction ID (TrxID): ${cleanTrx}
             )}
           </div>
 
-          {/* Payment Method Section (Nagad Personal Only - Send Money) */}
+          {/* Payment Method Section (bKash & Nagad Personal - Send Money) */}
           {step === 'form' ? (
             <div className="p-4 sm:p-5 rounded-2xl bg-[#11071c]/90 border border-white/10 space-y-4 shadow-lg">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs sm:text-sm font-black text-white flex items-center gap-2">
-                  <Smartphone className="w-4 h-4 text-[#f7941d]" />
-                  <span>পেমেন্ট মাধ্যম: নগদ পার্সোনাল (Send Money)</span>
+                  <Smartphone className={`w-4 h-4 ${isBkash ? 'text-[#e2136e]' : 'text-[#f7941d]'}`} />
+                  <span>পেমেন্ট মাধ্যম: bKash ও নগদ পার্সোনাল (Send Money)</span>
                 </span>
                 <span className="text-[11px] text-amber-300 font-bold flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5" />
@@ -532,22 +536,50 @@ Transaction ID (TrxID): ${cleanTrx}
                 </span>
               </div>
 
-              {/* Single Active Nagad Personal Badge */}
-              <div className="p-3 rounded-xl bg-[#f7941d]/15 border border-[#f7941d]/50 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#f7941d] shrink-0" />
-                  <span className="text-xs font-black text-orange-200">নগদ পার্সোনাল (Nagad)</span>
-                </div>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-black/50 text-orange-200 border border-[#f7941d]/30">
-                  Send Money · Cash Out নয়
-                </span>
+              {/* Dual bKash / Nagad Selector */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedMethod('bKash');
+                    setCopiedNumber(false);
+                  }}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                    isBkash
+                      ? 'bg-[#e2136e]/20 border-[#e2136e]'
+                      : 'bg-white/[0.03] border-white/15 hover:border-[#e2136e]/50 opacity-80'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#e2136e] shrink-0" />
+                    <span className="text-xs font-black text-pink-100 truncate">bKash Personal</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedMethod('Nagad');
+                    setCopiedNumber(false);
+                  }}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                    !isBkash
+                      ? 'bg-[#f7941d]/20 border-[#f7941d]'
+                      : 'bg-white/[0.03] border-white/15 hover:border-[#f7941d]/50 opacity-80'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#f7941d] shrink-0" />
+                    <span className="text-xs font-black text-orange-100 truncate">নগদ পার্সোনাল</span>
+                  </div>
+                </button>
               </div>
 
               {/* Display Number & One-Click Copy */}
               <div className="p-4 rounded-xl bg-black/70 border border-white/15 flex items-center justify-between gap-3 shadow-inner">
                 <div>
                   <div className="text-[10px] uppercase tracking-wider text-zinc-400 font-bold">
-                    {currentPayment.method} ({currentPayment.type} • {currentPayment.methodName}) নম্বর:
+                    {currentPayment.label} ({currentPayment.type} • {currentPayment.methodName}) নম্বর:
                   </div>
                   <div className="text-base sm:text-xl font-black font-mono text-white tracking-wider mt-0.5">
                     {currentPayment.number}
@@ -557,7 +589,9 @@ Transaction ID (TrxID): ${cleanTrx}
                 <button
                   type="button"
                   onClick={() => handleCopyNumber(currentPayment.number)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#e2136e] hover:bg-[#c80e5f] text-white text-xs font-black transition-all cursor-pointer active:scale-95 shrink-0 shadow-sm"
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-white text-xs font-black transition-all cursor-pointer active:scale-95 shrink-0 shadow-sm ${
+                    isBkash ? 'bg-[#e2136e] hover:bg-[#c80e5f]' : 'bg-[#f7941d] hover:bg-[#dc7f11]'
+                  }`}
                 >
                   {copiedNumber ? (
                     <>
@@ -571,6 +605,12 @@ Transaction ID (TrxID): ${cleanTrx}
                     </>
                   )}
                 </button>
+              </div>
+
+              {/* Strict Send Money Only Warning */}
+              <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs font-semibold flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <span>অবশ্যই Send Money করবেন। Cash Out করবেন না।</span>
               </div>
 
               {/* Form Fields: Sender Number & TrxID */}
@@ -591,7 +631,8 @@ Transaction ID (TrxID): ${cleanTrx}
 
                   <div>
                     <label className="block text-xs text-[#d8b4d8] mb-1 font-semibold">
-                      যে নগদ (Nagad) নম্বর থেকে Send Money করেছেন <span className="text-[#f7941d]">*</span>:
+                      যে {isBkash ? 'bKash' : 'নগদ (Nagad)'} নম্বর থেকে Send Money করেছেন{' '}
+                      <span className={isBkash ? 'text-[#e2136e]' : 'text-[#f7941d]'}>*</span>:
                     </label>
                     <input
                       type="text"

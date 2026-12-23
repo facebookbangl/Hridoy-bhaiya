@@ -26,15 +26,17 @@ const TOPUP_PACKAGES_FILE_PATH = path.join(__dirname, 'src', 'data', 'topup-pack
 const AI_KB_FILE_PATH = path.join(__dirname, 'src', 'data', 'ai-knowledge.json');
 
 const DEFAULT_PAYMENT_SETTINGS = {
-  bkash: '',
+  bkash: '01312452160',
+  bkashType: 'Personal',
+  bkashMethod: 'Send Money',
   nagad: '01823371501',
   nagadType: 'Personal',
   nagadMethod: 'Send Money',
   whatsappNumber: '01356149398',
   paymentCountdownSeconds: 15,
   paymentInstructions: [
-    'প্রদর্শিত অফিসিয়াল নগদ পার্সোনাল নম্বরের পাশের "Copy Number" বাটনে চাপ দিয়ে নম্বরটি কপি করুন।',
-    'আপনার নগদ (Nagad) অ্যাপ ওপেন করে অবশ্যই "Send Money" অপশন ব্যবহার করে নির্ধারিত টাকা পাঠান। ⚠️ Cash Out করবেন না।',
+    'পছন্দমতো অফিসিয়াল bKash Personal (01312452160) অথবা নগদ পার্সোনাল (01823371501) অপশন বেছে নিয়ে "Copy Number" বাটনে চাপ দিয়ে নম্বরটি কপি করুন।',
+    'আপনার bKash বা নগদ (Nagad) অ্যাপ ওপেন করে অবশ্যই "Send Money" অপশন ব্যবহার করে নির্ধারিত টাকা পাঠান। ⚠️ Cash Out করবেন না।',
     'পেমেন্ট সম্পন্ন হলে প্রাপ্ত Transaction ID (TrxID) ইনপুট বক্সে সঠিকভাবে লিখে সাবমিট করুন অথবা পেমেন্টের স্ক্রিনশট আমাদের পাঠান।',
     'সাবমিট করার পর কাউন্টডাউন টাইমার শেষ হওয়া পর্যন্ত অপেক্ষা করুন—স্বয়ংক্রিয়ভাবে WhatsApp ওপেন হবে।',
     'WhatsApp-এ অ্যাডমিনের সাথে যোগাযোগ ও যাচাই সম্পন্ন হওয়ার পরই অ্যাকাউন্ট হস্তান্তর করা হবে।'
@@ -264,10 +266,13 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
 // PUBLIC APIS
 // ---------------------------------------------------------------------------
 
-// Public API: Get Payment Settings (Nagad Personal only + Countdown Timer + WhatsApp)
+// Public API: Get Payment Settings (bKash & Nagad Personal + Countdown Timer + WhatsApp)
 app.get('/api/payment-settings', (_req: Request, res: Response) => {
   const settings = getStoredPaymentSettings();
   res.json({
+    bkash: settings.bkash || DEFAULT_PAYMENT_SETTINGS.bkash,
+    bkashType: 'Personal',
+    bkashMethod: 'Send Money',
     nagad: settings.nagad || DEFAULT_PAYMENT_SETTINGS.nagad,
     nagadType: 'Personal',
     nagadMethod: 'Send Money',
@@ -672,6 +677,9 @@ app.get('/api/admin/payment-settings', requireAdminAuth, (_req: Request, res: Re
   res.json({
     success: true,
     settings: {
+      bkash: settings.bkash || DEFAULT_PAYMENT_SETTINGS.bkash,
+      bkashType: 'Personal',
+      bkashMethod: 'Send Money',
       nagad: settings.nagad || DEFAULT_PAYMENT_SETTINGS.nagad,
       nagadType: 'Personal',
       nagadMethod: 'Send Money',
@@ -685,14 +693,22 @@ app.get('/api/admin/payment-settings', requireAdminAuth, (_req: Request, res: Re
   });
 });
 
-// Admin API: Update Payment Settings (Authenticated & Validated - Nagad Personal only + Timer + WhatsApp)
+// Admin API: Update Payment Settings (Authenticated & Validated - bKash & Nagad Personal + Timer + WhatsApp)
 app.post('/api/admin/payment-settings', requireAdminAuth, (req: Request, res: Response) => {
-  const { nagad, whatsappNumber, paymentCountdownSeconds, paymentInstructions } = req.body || {};
+  const { bkash, nagad, whatsappNumber, paymentCountdownSeconds, paymentInstructions } = req.body || {};
 
   const phoneRegex = /^01[3-9]\d{8}$/;
   const currentSettings = getStoredPaymentSettings();
+  const cleanBkash = String(bkash || currentSettings.bkash || DEFAULT_PAYMENT_SETTINGS.bkash).trim();
   const cleanNagad = String(nagad || currentSettings.nagad || DEFAULT_PAYMENT_SETTINGS.nagad).trim();
   const cleanWhatsapp = String(whatsappNumber || currentSettings.whatsappNumber || DEFAULT_PAYMENT_SETTINGS.whatsappNumber).trim();
+
+  if (!phoneRegex.test(cleanBkash)) {
+    return res.status(400).json({
+      success: false,
+      error: 'অকার্যকর bKash নম্বর! সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01312452160)।'
+    });
+  }
 
   if (!phoneRegex.test(cleanNagad)) {
     return res.status(400).json({
@@ -722,6 +738,9 @@ app.post('/api/admin/payment-settings', requireAdminAuth, (req: Request, res: Re
     : [];
 
   const updatedSettings = {
+    bkash: cleanBkash,
+    bkashType: 'Personal',
+    bkashMethod: 'Send Money',
     nagad: cleanNagad,
     nagadType: 'Personal',
     nagadMethod: 'Send Money',
@@ -872,6 +891,7 @@ app.post('/api/ai-chat', async (req: Request, res: Response) => {
   const paymentSettings = getStoredPaymentSettings();
   const mergedContext = {
     ...(siteContext && typeof siteContext === 'object' ? siteContext : {}),
+    bkash: paymentSettings.bkash || siteContext?.bkash,
     nagad: paymentSettings.nagad || siteContext?.nagad,
     whatsappNumber: paymentSettings.whatsappNumber || siteContext?.whatsappNumber,
   };
