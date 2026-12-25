@@ -9,9 +9,13 @@ import {
   Clock,
   AlertCircle,
   ExternalLink,
-  ListChecks,
+  Smartphone,
+  Hash,
+  Info,
+  Lock,
 } from 'lucide-react';
 import { Account, SiteSettings, Order } from '../types';
+import { initialSiteSettings } from '../data/initialData';
 import { formatWhatsAppUrl, OFFICIAL_WHATSAPP_NUMBER } from '../utils/whatsapp';
 import { trackPixelInitiateCheckout, trackPixelContact } from '../utils/metaPixel';
 import { safeSessionGet } from '../utils/safeStorage';
@@ -24,29 +28,20 @@ interface CheckoutModalProps {
   onShowToast: (msg: string) => void;
 }
 
-// Official-style SVG Logo for bKash Personal
-const BKashLogo: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
-  <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
-    <rect width="100" height="100" rx="22" fill="#e2136e" />
-    <path d="M52 18L24 52H48L44 82L76 46H52L56 18H52Z" fill="#fff" />
-  </svg>
-);
+type PaymentMethod = 'bKash' | 'Nagad';
+type ModalStep = 'payment_form' | 'handoff';
 
-// Official-style SVG Logo for Nagad Personal
-const NagadLogo: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (
-  <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" className={className}>
-    <circle cx="50" cy="50" r="46" fill="#f7941d" />
-    <path d="M50 18 C32 18 22 34 22 50 C22 68 35 82 50 82 C66 82 78 69 78 52 C78 39 70 29 59 26 L53 38 C60 40 65 45 65 53 C65 62 58 69 50 69 C41 69 35 61 35 50 C35 39 41 31 50 31 Z" fill="#fff" />
-    <circle cx="56" cy="24" r="7" fill="#ec1c24" />
-  </svg>
-);
-
-type PaymentStep = 'payment_form' | 'countdown' | 'redirecting';
+// Strict 11-digit Bangladesh mobile number format (e.g., 017XXXXXXXX, 018XXXXXXXX, etc.)
+const BD_PHONE_REGEX = /^01[3-9]\d{8}$/;
 
 function clampCountdown(val: unknown): number {
   const num = Math.round(Number(val));
   if (!Number.isFinite(num)) return 15;
   return Math.min(30, Math.max(10, num));
+}
+
+function formatBDT(amount: number): string {
+  return `৳${Number(amount || 0).toLocaleString('en-US')}`;
 }
 
 export const CheckoutModal: React.FC<CheckoutModalProps> = ({
@@ -58,35 +53,89 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 }) => {
   const configuredCountdown = clampCountdown(settings.paymentCountdownSeconds);
 
-  const [step, setStep] = useState<PaymentStep>('payment_form');
-  const [selectedMethod, setSelectedMethod] = useState<'bKash' | 'Nagad'>('bKash');
-  const [hasCopiedNumber, setHasCopiedNumber] = useState<boolean>(false);
+  // =========================================================================
+  // PRESERVED EXISTING CONFIG BINDINGS (NO numbers invented or modified here)
+  // - bKash Personal number is read directly from `settings.bkash`
+  //   with fallback to existing constant `initialSiteSettings.bkash`.
+  // - Nagad Personal number is read directly from `settings.nagad`
+  //   with fallback to existing constant `initialSiteSettings.nagad`.
+  // - WhatsApp number is read directly from `settings.whatsappNumber`
+  //   with fallback to existing constant `OFFICIAL_WHATSAPP_NUMBER`.
+  // =========================================================================
+  const existingBkashNumber = settings.bkash || initialSiteSettings.bkash;
+  const existingNagadNumber = settings.nagad || initialSiteSettings.nagad;
+  const existingWhatsAppNumber = settings.whatsappNumber || OFFICIAL_WHATSAPP_NUMBER;
+
+  const [step, setStep] = useState<ModalStep>('payment_form');
+  const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('bKash');
+  const [copiedState, setCopiedState] = useState<boolean>(false);
+  const [senderNumber, setSenderNumber] = useState<string>('');
   const [trxId, setTrxId] = useState<string>('');
+  const [senderError, setSenderError] = useState<string | null>(null);
   const [trxError, setTrxError] = useState<string | null>(null);
+
+  // Handoff & countdown state
   const [secondsLeft, setSecondsLeft] = useState<number>(configuredCountdown);
   const [totalCountdown, setTotalCountdown] = useState<number>(configuredCountdown);
   const [redirectUrl, setRedirectUrl] = useState<string>('');
-  const waAnchorRef = useRef<HTMLAnchorElement | null>(null);
+  const [submittedOrder, setSubmittedOrder] = useState<Order | null>(null);
+  const [autoRedirectDone, setAutoRedirectDone] = useState<boolean>(false);
 
-  // YouTube Subscription Promotional Coupon System (Preserved)
+  const waAnchorRef = useRef<HTMLAnchorElement | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  // Preserve existing YouTube Subscription promotional coupon (YT100)
   const [appliedCoupon] = useState<string | null>(() => {
     const active = safeSessionGet('zp_active_coupon');
     return active === 'YT100' ? 'YT100' : null;
   });
 
-  // Track Meta Pixel InitiateCheckout event
+  // Reset form cleanly whenever a different account is opened
   useEffect(() => {
-    if (account) {
-      trackPixelInitiateCheckout(account);
-    }
+    if (!account) return;
+    setStep('payment_form');
+    setCopiedState(false);
+    setSenderError(null);
+    setTrxError(null);
+    setAutoRedirectDone(false);
+    setSubmittedOrder(null);
+    setRedirectUrl('');
+    trackPixelInitiateCheckout(account);
   }, [account?.id]);
 
-  // Countdown tick and automatic WhatsApp redirect on completion
+  // Lock body scroll & handle Escape key while modal is open
   useEffect(() => {
-    if (step !== 'countdown') return;
+    if (!account) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && step === 'payment_form') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [account, step, onClose]);
+
+  // Clear copy feedback timer on unmount
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Countdown tick and iframe-safe automatic WhatsApp navigation on completion
+  useEffect(() => {
+    if (step !== 'handoff' || autoRedirectDone) return;
 
     if (secondsLeft <= 0) {
-      setStep('redirecting');
+      setAutoRedirectDone(true);
       if (redirectUrl) {
         try {
           if (typeof window !== 'undefined' && window.self === window.top) {
@@ -95,7 +144,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             waAnchorRef.current.click();
           }
         } catch {
-          // User can tap the fallback WhatsApp button right on screen
+          // User can tap the visible "Open WhatsApp Now" link directly
         }
       }
       return;
@@ -105,45 +154,41 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setSecondsLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
 
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [step, secondsLeft, redirectUrl]);
+    return () => window.clearTimeout(timer);
+  }, [step, secondsLeft, redirectUrl, autoRedirectDone]);
 
   if (!account) return null;
 
   const discountAmount = appliedCoupon === 'YT100' ? 100 : 0;
   const finalPrice = Math.max(0, account.price - discountAmount);
-  const bkashNumber = settings.bkash || '01312452160';
-  const nagadNumber = settings.nagad || '01823371501';
-  const isBkash = selectedMethod === 'bKash';
-  const activeNumber = isBkash ? bkashNumber : nagadNumber;
-  const activeLabelBn = isBkash ? 'bKash Personal' : 'নগদ পার্সোনাল (Nagad Personal)';
-  const instructions =
-    settings.paymentInstructions && settings.paymentInstructions.length > 0
-      ? settings.paymentInstructions
-      : [
-          `পছন্দমতো অফিসিয়াল bKash Personal (${bkashNumber}) অথবা নগদ পার্সোনাল (${nagadNumber}) অপশন বেছে নিয়ে 'Copy Number' বাটনে চাপ দিয়ে নম্বরটি কপি করুন।`,
-          "আপনার bKash বা নগদ (Nagad) অ্যাপ ওপেন করে অবশ্যই 'Send Money' অপশন ব্যবহার করে নির্ধারিত টাকা পাঠান। ⚠️ Cash Out করবেন না।",
-          'পেমেন্ট সম্পন্ন হলে প্রাপ্ত Transaction ID (TrxID) ইনপুট বক্সে সঠিকভাবে লিখে সাবমিট করুন অথবা পেমেন্টের স্ক্রিনশট আমাদের পাঠান।',
-          'টাইমার শেষ হওয়া পর্যন্ত অপেক্ষা করুন—স্বয়ংক্রিয়ভাবে WhatsApp ওপেন হবে।',
-          'WhatsApp-এ অ্যাডমিনের যাচাইয়ের পরই অ্যাকাউন্ট হস্তান্তর করা হবে।',
-        ];
 
-  const handleSelectMethod = (method: 'bKash' | 'Nagad') => {
+  const isBkash = selectedMethod === 'bKash';
+  const activeNumber = isBkash ? existingBkashNumber : existingNagadNumber;
+  const activeMethodTitle = isBkash ? 'bKash Personal' : 'Nagad Personal';
+  const activeMethodBn = isBkash ? 'বিকাশ পার্সোনাল (bKash Personal)' : 'নগদ পার্সোনাল (Nagad Personal)';
+  const activeAccentHex = isBkash ? '#E2136E' : '#F7941D';
+
+  const handleSelectMethod = (method: PaymentMethod) => {
+    if (method === selectedMethod) return;
     setSelectedMethod(method);
-    setHasCopiedNumber(false);
+    setCopiedState(false);
+    setSenderError(null);
     setTrxError(null);
+    if (copyTimerRef.current) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
   };
 
-  // Copy active Personal number to clipboard (with fallback for mobile WebViews)
+  // One-click Copy with mobile WebView fallback & temporary "Copied" feedback
   const handleCopyNumber = () => {
+    const numberToCopy = String(activeNumber || '').trim();
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        navigator.clipboard.writeText(activeNumber);
+        navigator.clipboard.writeText(numberToCopy);
       } else {
         const el = document.createElement('textarea');
-        el.value = activeNumber;
+        el.value = numberToCopy;
         el.setAttribute('readonly', '');
         el.style.position = 'fixed';
         el.style.opacity = '0';
@@ -152,76 +197,97 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         document.execCommand('copy');
         document.body.removeChild(el);
       }
-      setHasCopiedNumber(true);
-      onShowToast(`${activeLabelBn} নম্বর (${activeNumber}) কপি করা হয়েছে!`);
+      setCopiedState(true);
+      onShowToast(`${activeMethodTitle} নম্বর (${numberToCopy}) কপি হয়েছে`);
     } catch {
-      setHasCopiedNumber(true);
-      onShowToast(`${activeLabelBn} নম্বর: ${activeNumber}`);
+      setCopiedState(true);
+      onShowToast(`${activeMethodTitle} নম্বর: ${numberToCopy}`);
     }
+
+    if (copyTimerRef.current) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedState(false);
+    }, 2500);
   };
 
-  // Submit mandatory Transaction ID (Saves as Pending — NEVER auto-approved)
-  const handleSubmitTrx = (e: React.FormEvent) => {
+  const handleConfirmSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setSenderError(null);
     setTrxError(null);
 
-    const cleanTrxId = trxId.trim().toUpperCase();
-    if (!cleanTrxId) {
-      const msg = `অনুগ্রহ করে আপনার ${selectedMethod === 'bKash' ? 'bKash' : 'নগদ (Nagad)'} Transaction ID (TrxID) লিখুন।`;
-      setTrxError(msg);
-      onShowToast(msg);
+    const normalizedSender = senderNumber.trim().replace(/[\s-]/g, '');
+    const normalizedTrx = trxId.trim().toUpperCase();
+
+    let hasError = false;
+
+    if (!normalizedSender) {
+      setSenderError('আপনার সেন্ডার মোবাইল নম্বরটি লিখুন (যেমন: 01XXXXXXXXX)।');
+      hasError = true;
+    } else if (!BD_PHONE_REGEX.test(normalizedSender)) {
+      setSenderError('সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর দিন (ফরম্যাট: 013–019 দিয়ে শুরু)।');
+      hasError = true;
+    }
+
+    if (!normalizedTrx) {
+      setTrxError(`আপনার ${activeMethodTitle} Transaction ID (TrxID) লিখুন।`);
+      hasError = true;
+    } else if (normalizedTrx.length < 4 || !/^[A-Z0-9_-]+$/.test(normalizedTrx)) {
+      setTrxError('সঠিক Transaction ID লিখুন (কমপক্ষে ৪ অক্ষরের ইংরেজি বর্ণ বা সংখ্যা)।');
+      hasError = true;
+    }
+
+    if (hasError) {
+      onShowToast('অনুগ্রহ করে সঠিক মোবাইল নম্বর ও Transaction ID দিন।');
       return;
     }
 
-    if (cleanTrxId.length < 4 || !/^[A-Z0-9_-]+$/.test(cleanTrxId)) {
-      const msg = 'সঠিক Transaction ID লিখুন (কমপক্ষে ৪ অক্ষরের ইংরেজি বর্ণ বা সংখ্যা)।';
-      setTrxError(msg);
-      onShowToast(msg);
-      return;
-    }
-
-    // Save order with strictly Pending status (Admin manual verification required)
-    const newOrder: Order = {
+    // Record pending order using existing persistence callback (POST /api/orders + local fallback)
+    const pendingOrder: Order = {
       id: `order_${Date.now()}`,
       type: 'id_purchase',
       accountId: account.id,
       accountCode: account.code,
       price: finalPrice,
       customerName: 'Customer',
-      senderNumber: '',
-      method: selectedMethod,
-      trxId: cleanTrxId,
-      status: 'Pending',
+      senderNumber: normalizedSender,
+      method: selectedMethod, // 'bKash' | 'Nagad'
+      trxId: normalizedTrx,
+      status: 'Pending', // Strictly manual verification — never auto-approved
       timestamp: new Date().toLocaleString('bn-BD'),
       couponCode: appliedCoupon || undefined,
       discountAmount: discountAmount > 0 ? discountAmount : undefined,
     };
 
-    onOrderSuccess(newOrder);
-    trackPixelContact(`Order Inquiry TrxID (${selectedMethod}): ${account.code}`);
+    onOrderSuccess(pendingOrder);
+    trackPixelContact(`Manual Order Inquiry (${selectedMethod}): ${account.code}`);
 
-    // General WhatsApp contact & verification inquiry message (NO automatic Payment Success / Approved claims)
-    const formattedMessage = `আসসালামু আলাইকুম ZERO POINT FF,
+    // Build clean Bengali order summary for manual WhatsApp verification
+    const bengaliSummary = `আসসালামু আলাইকুম ZERO POINT FF,
 
-আমি একটি অর্ডার রিকোয়েস্ট ও Transaction ID সাবমিট করেছি। অনুগ্রহ করে তথ্যগুলো যাচাই করে পরবর্তী নির্দেশনা দিন।
+আমি ম্যানুয়াল Send Money পেমেন্ট সম্পন্ন করে অর্ডার কনফার্মেশনের জন্য তথ্য পাঠাচ্ছি। অনুগ্রহ করে যাচাই করে পরবর্তী নির্দেশনা দিন।
 
-অ্যাকাউন্ট কোড: ${account.code}
-নির্ধারিত মূল্য: ${finalPrice} ৳
-পেমেন্ট মাধ্যম: ${isBkash ? 'bKash Personal (Send Money)' : 'নগদ পার্সোনাল (Send Money)'}
-পেমেন্ট নম্বর: ${activeNumber}
-Transaction ID: ${cleanTrxId}
-স্ট্যাটাস: Pending (যাচাইয়ের অপেক্ষায়)
+অ্যাকাউন্ট টাইটেল: ${account.title}
+অ্যাকাউন্ট আইডি: ${account.code}
+নির্ধারিত মূল্য: ${formatBDT(finalPrice)}
+পেমেন্ট মাধ্যম: ${activeMethodBn} (Send Money)
+প্রাপক নম্বর: ${activeNumber}
+সেন্ডার নম্বর: ${normalizedSender}
+Transaction ID (TrxID): ${normalizedTrx}
+স্ট্যাটাস: Pending (ম্যানুয়াল যাচাইয়ের অপেক্ষায়)
 
-প্রয়োজনে আমি পেমেন্টের স্ক্রিনশটও পাঠিয়ে দেব। ধন্যবাদ।`;
+প্রয়োজনে আমি পেমেন্টের স্ক্রিনশটও পাঠিয়ে দেব। ধন্যবাদ।`;
 
-    const targetWaNumber = settings.whatsappNumber || OFFICIAL_WHATSAPP_NUMBER;
-    const waUrl = formatWhatsAppUrl(targetWaNumber, formattedMessage);
+    // Build encoded WhatsApp URL using the preserved existing WhatsApp number constant/setting
+    const waUrl = formatWhatsAppUrl(existingWhatsAppNumber, bengaliSummary);
+
+    setSubmittedOrder(pendingOrder);
     setRedirectUrl(waUrl);
-
-    const duration = clampCountdown(settings.paymentCountdownSeconds);
-    setTotalCountdown(duration);
-    setSecondsLeft(duration);
-    setStep('countdown');
+    setTotalCountdown(configuredCountdown);
+    setSecondsLeft(configuredCountdown);
+    setAutoRedirectDone(false);
+    setStep('handoff');
   };
 
   const progressPercent =
@@ -230,455 +296,471 @@ Transaction ID: ${cleanTrxId}
       : 100;
 
   return (
-    <>
-      {/* TOP-OF-SCREEN COUNTDOWN TIMER BANNER (Visible right at the top when countdown is active) */}
-      {(step === 'countdown' || step === 'redirecting') && (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+      onClick={() => {
+        if (step === 'payment_form') onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="checkout-modal-title"
+    >
+      {/* Modal / Mobile Bottom-Sheet Drawer Container */}
+      <div
+        className="w-full sm:max-w-[500px] max-h-[94dvh] sm:max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[#0e0716] border border-white/15 shadow-[0_24px_80px_rgba(0,0,0,0.9)] text-white overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Subtle Accent Top Hairline matching selected fintech method */}
         <div
-          role="status"
-          aria-live="polite"
-          className="fixed top-2.5 inset-x-2.5 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-[80] rounded-2xl bg-[#13081c] border border-[#e2136e]/65 shadow-[0_12px_36px_rgba(0,0,0,0.85)] p-3 sm:p-3.5 text-white"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-[#e2136e]/20 border border-[#e2136e]/50 flex items-center justify-center shrink-0">
-                {step === 'countdown' ? (
-                  <span className="font-mono font-black text-base text-[#ff4d94] tabular-nums">
-                    {secondsLeft}s
-                  </span>
-                ) : (
-                  <MessageCircle className="w-5 h-5 text-[#25D366]" />
-                )}
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-bold text-white truncate">
-                  {step === 'countdown'
-                    ? `WhatsApp-এ যাওয়ার জন্য অপেক্ষা করুন (${secondsLeft} সেকেন্ড)`
-                    : 'WhatsApp লিংক প্রস্তুত!'}
-                </div>
-                <div className="text-[11px] text-zinc-300 truncate">
-                  TrxID: <span className="font-mono font-bold text-amber-300">{trxId.trim().toUpperCase()}</span> · স্ট্যাটাস: Pending
-                </div>
-              </div>
-            </div>
+          className="h-1 w-full shrink-0 transition-colors duration-200"
+          style={{
+            background: isBkash
+              ? 'linear-gradient(90deg, #E2136E 0%, #9b1c6d 100%)'
+              : 'linear-gradient(90deg, #F7941D 0%, #d96b14 100%)',
+          }}
+        />
 
-            <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-[10px] font-bold shrink-0">
-              Pending
-            </span>
-          </div>
-
-          <div className="mt-2 h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-[#e2136e] via-pink-400 to-[#25D366] transition-all duration-700"
-              style={{ width: `${step === 'redirecting' ? 100 : progressPercent}%` }}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* MAIN CHECKOUT MODAL */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-        <div
-          className="w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-3xl relative border border-[#e2136e]/40 shadow-[0_25px_60px_rgba(0,0,0,0.95),0_0_30px_rgba(226,19,110,0.22)] bg-[#0c0612] text-white"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Top Gradient Band */}
-          <div className="h-1.5 w-full bg-gradient-to-r from-[#e2136e] via-pink-500 to-[#f7941d]" />
-
-          {/* Modal Top Bar */}
-          <div className="flex items-center justify-between px-4 sm:px-5 pt-4 pb-3 border-b border-white/10 bg-black/40">
+        {/* Header */}
+        <div className="px-5 py-3.5 border-b border-white/10 bg-[#140a20]/90 flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className={`w-2 h-2 rounded-full ${isBkash ? 'bg-[#e2136e]' : 'bg-[#f7941d]'}`} />
-              <span className="font-extrabold text-sm tracking-wide text-white">
-                ZERO POINT <span className="text-[#ff2a85]">FF</span>
-              </span>
-              <span className="text-[10px] text-pink-200/90">· bKash ও নগদ পার্সোনাল</span>
-            </div>
-
-            {step === 'payment_form' && (
-              <button
-                type="button"
-                onClick={onClose}
-                className="p-1.5 rounded-full bg-white/5 hover:bg-white/15 text-zinc-400 hover:text-white transition-colors cursor-pointer"
-                aria-label="Close"
+              <h2
+                id="checkout-modal-title"
+                className="text-sm sm:text-[15px] font-bold text-white tracking-tight truncate"
               >
-                <X className="w-4 h-4" />
-              </button>
-            )}
+                {step === 'payment_form' ? 'ম্যানুয়াল পেমেন্ট কনফার্মেশন' : 'অর্ডার রিকোয়েস্ট সংরক্ষিত হয়েছে'}
+              </h2>
+              <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-[10px] font-medium text-zinc-300 shrink-0">
+                <Lock className="w-2.5 h-2.5 text-emerald-400" />
+                <span>P2P</span>
+              </span>
+            </div>
+            <p className="text-[11px] text-zinc-400 mt-0.5">
+              ZERO POINT FF · {step === 'payment_form' ? 'Send Money করে TrxID সাবমিট করুন' : 'WhatsApp-এ অ্যাডমিনের যাচাই করুন'}
+            </p>
           </div>
 
-          {/* Account Brief Header */}
-          <div className="px-4 sm:px-5 py-3 bg-gradient-to-b from-white/[0.04] to-transparent border-b border-white/5 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <img
-                src={account.image}
-                alt={account.title}
-                className="w-11 h-11 rounded-xl object-cover border border-white/15 shadow-sm shrink-0"
-              />
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-mono font-black text-[#ff2a85] tracking-wider">
-                    {account.code}
-                  </span>
-                  <span className="text-[10px] bg-white/10 text-zinc-300 px-1.5 py-0.2 rounded font-mono">
-                    Lv.{account.level}
-                  </span>
-                </div>
-                <h4 className="text-xs font-semibold text-zinc-200 line-clamp-1">{account.title}</h4>
-              </div>
-            </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-zinc-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            aria-label="বন্ধ করুন"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
-            <div className="text-right shrink-0">
-              <span className="text-[10px] text-zinc-400 block font-medium">নির্ধারিত মূল্য</span>
-              <div className="text-base sm:text-lg font-black text-white tabular-nums">
-                {finalPrice.toLocaleString('bn-BD')}
-                <span className="text-xs ml-1 font-bold text-[#ff4d94]">৳</span>
+        {/* Scrollable Content */}
+        <div className="overflow-y-auto flex-1 overscroll-contain">
+          {/* Pre-loaded Read-Only Account Summary */}
+          <div className="px-5 py-3.5 bg-white/[0.025] border-b border-white/10 flex items-center gap-3.5">
+            <img
+              src={account.image}
+              alt={account.title}
+              className="w-13 h-13 rounded-xl object-cover border border-white/15 shrink-0 bg-black"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 mb-0.5">
+                <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#ff2a85]/15 border border-[#ff2a85]/35 text-[#ff70ae]">
+                  {account.code}
+                </span>
+                <span className="text-[10px] font-mono text-zinc-400 px-1.5 py-0.5 rounded bg-white/[0.05]">
+                  Lv.{account.level}
+                </span>
+              </div>
+              <h3 className="text-xs sm:text-[13px] font-semibold text-zinc-100 leading-snug line-clamp-2">
+                {account.title}
+              </h3>
+            </div>
+            <div className="text-right shrink-0 pl-2 border-l border-white/10">
+              <span className="text-[10px] text-zinc-400 block">প্রদেয় মূল্য</span>
+              <div className="text-base sm:text-lg font-extrabold text-white font-mono tabular-nums leading-tight mt-0.5">
+                {formatBDT(finalPrice)}
               </div>
               {appliedCoupon && (
-                <span className="text-[9px] text-emerald-400 font-bold bg-emerald-500/10 px-1 py-0.2 rounded">
-                  -১০০৳ ছাড়
+                <span className="text-[10px] font-semibold text-emerald-400 block mt-0.5">
+                  -৳{discountAmount} ছাড়
                 </span>
               )}
             </div>
           </div>
 
-          {/* ============================================================== */}
-          {/* STEP 1: bKash / Nagad Personal Send Money + Mandatory TrxID    */}
-          {/* ============================================================== */}
+          {/* =============================================================== */}
+          {/* STEP 1: Method Tabs + Instructions + Copy + Validated Form      */}
+          {/* =============================================================== */}
           {step === 'payment_form' && (
-            <form onSubmit={handleSubmitTrx} className="p-4 sm:p-5 space-y-4 animate-in fade-in duration-200">
-              {/* Dual Payment Method Selector: bKash Personal & Nagad Personal */}
+            <form onSubmit={handleConfirmSubmit} noValidate className="p-5 space-y-4">
+              {/* 1. Original Fintech Method Tabs (NO official logo impersonations) */}
               <div className="space-y-2">
-                <span className="text-[11px] font-bold text-zinc-300 block">
-                  পেমেন্ট মাধ্যম নির্বাচন করুন (Send Money):
+                <span className="text-[11px] font-semibold text-zinc-300 block">
+                  পেমেন্ট মাধ্যম বেছে নিন
                 </span>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => handleSelectMethod('bKash')}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2.5 touch-manipulation ${
-                      isBkash
-                        ? 'bg-[#e2136e]/20 border-[#e2136e] shadow-[0_0_16px_rgba(226,19,110,0.3)]'
-                        : 'bg-white/[0.03] border-white/15 hover:border-[#e2136e]/50 opacity-80 hover:opacity-100'
-                    }`}
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center p-0.5 shrink-0">
-                      <BKashLogo className="w-full h-full" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-white truncate">bKash Personal</div>
-                      <div className="text-[10px] font-mono text-pink-200 truncate">{bkashNumber}</div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleSelectMethod('Nagad')}
-                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2.5 touch-manipulation ${
-                      !isBkash
-                        ? 'bg-[#f7941d]/20 border-[#f7941d] shadow-[0_0_16px_rgba(247,148,29,0.3)]'
-                        : 'bg-white/[0.03] border-white/15 hover:border-[#f7941d]/50 opacity-80 hover:opacity-100'
-                    }`}
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center p-0.5 shrink-0">
-                      <NagadLogo className="w-full h-full" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-white truncate">নগদ পার্সোনাল</div>
-                      <div className="text-[10px] font-mono text-orange-200 truncate">{nagadNumber}</div>
-                    </div>
-                  </button>
-                </div>
-              </div>
-
-              {/* Active Official Payment Method Card */}
-              <div
-                className={`rounded-2xl border p-4 space-y-3 transition-colors ${
-                  isBkash
-                    ? 'border-[#e2136e]/55 bg-gradient-to-b from-[#e2136e]/20 via-[#e2136e]/5 to-transparent'
-                    : 'border-[#f7941d]/55 bg-gradient-to-b from-[#f7941d]/20 via-[#f7941d]/5 to-transparent'
-                }`}
-              >
-                <div className="flex items-center justify-between pb-2.5 border-b border-white/10">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-white flex items-center justify-center p-1 shrink-0 shadow">
-                      {isBkash ? (
-                        <BKashLogo className="w-full h-full" />
-                      ) : (
-                        <NagadLogo className="w-full h-full" />
-                      )}
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-white">{activeLabelBn}</h3>
-                      <p className={`text-[11px] ${isBkash ? 'text-pink-200' : 'text-orange-200'}`}>
-                        পেমেন্ট মাধ্যম: Send Money
-                      </p>
-                    </div>
-                  </div>
-
-                  <span
-                    className={`text-[10px] font-bold px-2.5 py-1 rounded-full text-white shadow-sm shrink-0 ${
-                      isBkash ? 'bg-[#e2136e]' : 'bg-[#f7941d]'
-                    }`}
-                  >
-                    Send Money
-                  </span>
-                </div>
-
-                {/* Active Number + Copy Button */}
-                <div className="p-3.5 rounded-xl bg-black/75 border border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <span className="text-[10px] text-zinc-400 block font-medium uppercase tracking-wider">
-                      {isBkash ? 'bKash Personal নম্বর:' : 'নগদ পার্সোনাল নম্বর:'}
-                    </span>
-                    <span className="font-mono text-xl sm:text-2xl font-black tracking-widest text-white tabular-nums select-all block mt-0.5">
-                      {activeNumber}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleCopyNumber}
-                    className={`px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-colors cursor-pointer flex items-center justify-center gap-1.5 shrink-0 shadow-lg active:scale-95 touch-manipulation ${
-                      hasCopiedNumber
-                        ? 'bg-emerald-500 text-black'
-                        : isBkash
-                        ? 'bg-[#e2136e] hover:bg-[#c80e5f] text-white'
-                        : 'bg-[#f7941d] hover:bg-[#dc7f11] text-white'
-                    }`}
-                  >
-                    {hasCopiedNumber ? (
-                      <>
-                        <Check className="w-4 h-4 stroke-[3]" />
-                        <span>কপি হয়েছে</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-4 h-4" />
-                        <span>Copy Number</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {/* Strict Send Money Only Warning */}
-                <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs font-semibold flex items-start gap-2 leading-relaxed">
-                  <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                  <span>অবশ্যই Send Money করবেন। Cash Out করবেন না।</span>
-                </div>
-
-                <div className="text-[11px] text-zinc-200 flex items-start gap-2 leading-relaxed">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                  <span>
-                    পেমেন্ট সম্পন্ন হলে <strong className="text-white">Transaction ID</strong> নিচের বক্সে দিন অথবা{' '}
-                    <strong className="text-white">পেমেন্টের স্ক্রিনশট</strong> আমাদের WhatsApp-এ পাঠাবেন।
-                  </span>
-                </div>
-              </div>
-
-              {/* Payment Instructions */}
-              <div className="rounded-xl bg-white/[0.03] border border-white/10 p-3 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-zinc-200">
-                  <ListChecks className="w-3.5 h-3.5 text-[#ff4d94]" />
-                  <span>পেমেন্ট ও অর্ডার নির্দেশনা:</span>
-                </div>
-                <ol className="text-[11px] text-zinc-300 space-y-1 list-decimal list-inside leading-relaxed">
-                  {instructions.map((stepText, idx) => (
-                    <li key={idx}>{stepText}</li>
-                  ))}
-                </ol>
-              </div>
-
-              {/* Mandatory Transaction ID Input */}
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="bkash-trx-id-input"
-                  className="text-xs font-bold text-white flex items-center justify-between"
+                <div
+                  role="tablist"
+                  aria-label="Payment Method"
+                  className="grid grid-cols-2 gap-2.5 p-1 rounded-2xl bg-black/50 border border-white/10"
                 >
-                  <span>
-                    Transaction ID (TrxID) <span className="text-[#ff2a85]">* বাধ্যতামূলক</span>
-                  </span>
-                  <span className="text-[10px] text-zinc-400 font-normal">
-                    {isBkash ? 'bKash' : 'Nagad'} SMS / History থেকে নিন
-                  </span>
-                </label>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={isBkash}
+                    onClick={() => handleSelectMethod('bKash')}
+                    className={`rounded-xl px-3 py-2.5 text-left transition-all cursor-pointer flex items-center gap-2.5 touch-manipulation border ${
+                      isBkash
+                        ? 'bg-[#E2136E]/15 border-[#E2136E]/80 shadow-[0_0_20px_rgba(226,19,110,0.18)]'
+                        : 'bg-transparent border-transparent hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    {/* Crisp non-trademark fintech monogram badge */}
+                    <span
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center text-[11px] font-black tracking-tight shrink-0 border ${
+                        isBkash
+                          ? 'bg-[#E2136E] text-white border-[#E2136E]'
+                          : 'bg-[#E2136E]/15 text-[#ff6fa8] border-[#E2136E]/35'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      bK
+                    </span>
+                    <span className="min-w-0">
+                      <span className="text-xs font-bold text-white block truncate">
+                        bKash Personal
+                      </span>
+                      <span className="text-[10px] font-mono text-zinc-300 block truncate">
+                        {existingBkashNumber}
+                      </span>
+                    </span>
+                  </button>
 
-                <input
-                  id="bkash-trx-id-input"
-                  type="text"
-                  required
-                  value={trxId}
-                  onChange={(e) => {
-                    setTrxId(e.target.value);
-                    if (trxError) setTrxError(null);
-                  }}
-                  placeholder={isBkash ? 'যেমন: BKL8M9K2P1 বা 9M5K7P2Q' : 'যেমন: 73K92MA8 বা 9M5K7P2Q'}
-                  className={`w-full px-4 py-3 rounded-xl bg-black/80 border text-white placeholder-zinc-500 text-sm font-mono uppercase tracking-widest focus:outline-none transition-all ${
-                    trxError
-                      ? 'border-red-500 ring-1 ring-red-500/60'
-                      : trxId.trim()
-                      ? isBkash
-                        ? 'border-[#e2136e] ring-1 ring-[#e2136e]/60'
-                        : 'border-[#f7941d] ring-1 ring-[#f7941d]/60'
-                      : isBkash
-                      ? 'border-white/20 focus:border-[#e2136e]'
-                      : 'border-white/20 focus:border-[#f7941d]'
-                  }`}
-                />
-
-                {trxError && (
-                  <p className="text-xs text-red-400 flex items-center gap-1.5 pt-0.5">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                    <span>{trxError}</span>
-                  </p>
-                )}
-
-                <p className="text-[11px] text-zinc-400 leading-relaxed">
-                  সাবমিট করার পর আপনার Transaction ID সংরক্ষণ হবে এবং {configuredCountdown} সেকেন্ডের টাইমার শেষে অ্যাডমিনের সাথে WhatsApp-এ যোগাযোগ হবে।
-                </p>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={!isBkash}
+                    onClick={() => handleSelectMethod('Nagad')}
+                    className={`rounded-xl px-3 py-2.5 text-left transition-all cursor-pointer flex items-center gap-2.5 touch-manipulation border ${
+                      !isBkash
+                        ? 'bg-[#F7941D]/15 border-[#F7941D]/80 shadow-[0_0_20px_rgba(247,148,29,0.18)]'
+                        : 'bg-transparent border-transparent hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    {/* Crisp non-trademark fintech monogram badge */}
+                    <span
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center text-[11px] font-black tracking-tight shrink-0 border ${
+                        !isBkash
+                          ? 'bg-[#F7941D] text-black border-[#F7941D]'
+                          : 'bg-[#F7941D]/15 text-[#ffb457] border-[#F7941D]/35'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      Ng
+                    </span>
+                    <span className="min-w-0">
+                      <span className="text-xs font-bold text-white block truncate">
+                        Nagad Personal
+                      </span>
+                      <span className="text-[10px] font-mono text-zinc-300 block truncate">
+                        {existingNagadNumber}
+                      </span>
+                    </span>
+                  </button>
+                </div>
               </div>
 
-              {/* Submit Button */}
-              <div className="pt-1 flex items-center gap-2">
+              {/* 2. Payment Instructions & Copy Number Card */}
+              <div
+                className="rounded-2xl border p-4 space-y-3.5 transition-colors duration-200"
+                style={{
+                  borderColor: isBkash ? 'rgba(226,19,110,0.45)' : 'rgba(247,148,29,0.45)',
+                  background: isBkash
+                    ? 'linear-gradient(180deg, rgba(226,19,110,0.12) 0%, rgba(14,7,22,0.7) 100%)'
+                    : 'linear-gradient(180deg, rgba(247,148,29,0.12) 0%, rgba(14,7,22,0.7) 100%)',
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: activeAccentHex }}
+                    />
+                    <span className="text-xs sm:text-sm font-bold text-white truncate">
+                      {activeMethodTitle}
+                    </span>
+                  </div>
+                  <span
+                    className="text-[10px] font-bold px-2.5 py-0.5 rounded-md border shrink-0"
+                    style={{
+                      color: isBkash ? '#ff85b8' : '#ffc278',
+                      borderColor: isBkash ? 'rgba(226,19,110,0.45)' : 'rgba(247,148,29,0.45)',
+                      backgroundColor: isBkash ? 'rgba(226,19,110,0.16)' : 'rgba(247,148,29,0.16)',
+                    }}
+                  >
+                    Send Money Only
+                  </span>
+                </div>
+
+                {/* Read-only Payable Amount + Existing Personal Number & Copy */}
+                <div className="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-2.5">
+                  <div className="p-3 rounded-xl bg-black/60 border border-white/10">
+                    <span className="text-[10px] text-zinc-400 block">পাঠানোর পরিমাণ</span>
+                    <span className="font-mono text-lg font-extrabold text-white tabular-nums block mt-0.5">
+                      {formatBDT(finalPrice)}
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-black/60 border border-white/10 flex items-center justify-between gap-2.5">
+                    <div className="min-w-0">
+                      <span className="text-[10px] text-zinc-400 block">
+                        {activeMethodTitle} নম্বর
+                      </span>
+                      <span className="font-mono text-lg font-extrabold tracking-wider text-white tabular-nums select-all block mt-0.5 truncate">
+                        {activeNumber}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleCopyNumber}
+                      className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer active:scale-95 touch-manipulation ${
+                        copiedState
+                          ? 'bg-emerald-500 text-black'
+                          : isBkash
+                          ? 'bg-[#E2136E] hover:bg-[#c80f60] text-white'
+                          : 'bg-[#F7941D] hover:bg-[#de8112] text-black'
+                      }`}
+                    >
+                      {copiedState ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Short Bengali Send Money Instructions */}
+                <div className="space-y-1.5 text-[11.5px] text-zinc-200 leading-relaxed pt-0.5">
+                  <p>
+                    ১. উপরের নম্বরটি কপি করে আপনার {isBkash ? 'bKash' : 'Nagad'} অ্যাপ থেকে{' '}
+                    <strong className="text-white">Send Money</strong> করুন (Cash Out করবেন না)।
+                  </p>
+                  <p>
+                    ২. টাকা পাঠানোর পর যে নম্বর থেকে পাঠিয়েছেন সেটি এবং প্রাপ্ত{' '}
+                    <strong className="text-white">Transaction ID (TrxID)</strong> নিচে দিন।
+                  </p>
+                </div>
+              </div>
+
+              {/* 3. Sender Mobile Number & TrxID Inputs */}
+              <div className="space-y-3.5">
+                {/* Sender Mobile Number */}
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="checkout-sender-number"
+                    className="text-xs font-semibold text-zinc-100 flex items-center justify-between gap-2"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Smartphone className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>সেন্ডার মোবাইল নম্বর (Sender Number)</span>
+                      <span className="text-[#ff4d94]">*</span>
+                    </span>
+                    <span className="text-[10px] text-zinc-400 font-normal">১১ ডিজিট (01XXXXXXXXX)</span>
+                  </label>
+                  <input
+                    id="checkout-sender-number"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel"
+                    maxLength={14}
+                    value={senderNumber}
+                    onChange={(e) => {
+                      setSenderNumber(e.target.value);
+                      if (senderError) setSenderError(null);
+                    }}
+                    placeholder="01XXXXXXXXX"
+                    aria-invalid={Boolean(senderError)}
+                    aria-describedby={senderError ? 'sender-number-error' : undefined}
+                    className={`w-full px-3.5 py-2.5 rounded-xl bg-black/70 border text-sm font-mono tracking-wider text-white placeholder-zinc-500 focus:outline-none transition-colors ${
+                      senderError
+                        ? 'border-red-500 focus:border-red-400 ring-1 ring-red-500/40'
+                        : 'border-white/15 focus:border-white/50'
+                    }`}
+                  />
+                  {senderError && (
+                    <p
+                      id="sender-number-error"
+                      role="alert"
+                      className="text-[11px] text-red-400 flex items-start gap-1.5 pt-0.5"
+                    >
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{senderError}</span>
+                    </p>
+                  )}
+                </div>
+
+                {/* Transaction ID / TrxID */}
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="checkout-trx-id"
+                    className="text-xs font-semibold text-zinc-100 flex items-center justify-between gap-2"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Hash className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>Transaction ID (TrxID)</span>
+                      <span className="text-[#ff4d94]">*</span>
+                    </span>
+                    <span className="text-[10px] text-zinc-400 font-normal">
+                      {isBkash ? 'bKash' : 'Nagad'} SMS / History
+                    </span>
+                  </label>
+                  <input
+                    id="checkout-trx-id"
+                    type="text"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    value={trxId}
+                    onChange={(e) => {
+                      setTrxId(e.target.value.toUpperCase());
+                      if (trxError) setTrxError(null);
+                    }}
+                    placeholder={isBkash ? 'যেমন: BKL8M9K2P1' : 'যেমন: 73K92MA8'}
+                    aria-invalid={Boolean(trxError)}
+                    aria-describedby={trxError ? 'trx-id-error' : undefined}
+                    className={`w-full px-3.5 py-2.5 rounded-xl bg-black/70 border text-sm font-mono uppercase tracking-widest text-white placeholder-zinc-500 focus:outline-none transition-colors ${
+                      trxError
+                        ? 'border-red-500 focus:border-red-400 ring-1 ring-red-500/40'
+                        : 'border-white/15 focus:border-white/50'
+                    }`}
+                  />
+                  {trxError && (
+                    <p
+                      id="trx-id-error"
+                      role="alert"
+                      className="text-[11px] text-red-400 flex items-start gap-1.5 pt-0.5"
+                    >
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{trxError}</span>
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* 4. Manual P2P Disclosure Note */}
+              <div className="p-3 rounded-xl bg-white/[0.035] border border-white/10 flex items-start gap-2.5 text-[11px] text-zinc-300 leading-relaxed">
+                <Info className="w-4 h-4 text-zinc-400 shrink-0 mt-0.5" />
+                <span>
+                  এটি একটি <strong className="text-zinc-100">ম্যানুয়াল পিয়ার-টু-পিয়ার (P2P) পেমেন্ট কনফার্মেশন</strong> ব্যবস্থা (অটোমেটেড গেটওয়ে নয়)। WhatsApp-এ অ্যাডমিন তথ্য যাচাই করার পরেই অ্যাকাউন্ট হস্তান্তর করা হবে।
+                </span>
+              </div>
+
+              {/* 5. Actions */}
+              <div className="flex items-center gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-3.5 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 text-xs font-semibold transition-colors cursor-pointer"
+                  className="px-4 py-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-zinc-300 text-xs font-semibold transition-colors cursor-pointer shrink-0"
                 >
                   বাতিল
                 </button>
-
                 <button
                   type="submit"
-                  disabled={!trxId.trim()}
-                  className={`flex-1 py-3.5 px-4 rounded-xl font-bold text-sm text-white transition-colors flex items-center justify-center gap-2 shadow-lg touch-manipulation ${
-                    trxId.trim()
-                      ? isBkash
-                        ? 'bg-[#e2136e] hover:bg-[#c80e5f] cursor-pointer active:scale-98'
-                        : 'bg-[#f7941d] hover:bg-[#dc7f11] cursor-pointer active:scale-98'
-                      : 'bg-zinc-800 text-zinc-500 cursor-not-allowed opacity-60'
+                  className={`flex-1 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg active:scale-[0.99] touch-manipulation ${
+                    isBkash
+                      ? 'bg-[#E2136E] hover:bg-[#c80f60] text-white'
+                      : 'bg-[#F7941D] hover:bg-[#de8112] text-black'
                   }`}
                 >
-                  <span>Transaction ID সাবমিট করুন</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <span>Confirm &amp; Continue to WhatsApp</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
                 </button>
               </div>
             </form>
           )}
 
-          {/* ============================================================== */}
-          {/* STEP 2: COUNTDOWN TIMER SCREEN (Pending Verification — Wait)   */}
-          {/* ============================================================== */}
-          {step === 'countdown' && (
-            <div className="p-6 sm:p-8 text-center space-y-5 animate-in fade-in duration-300">
-              {/* Countdown Visual Ring */}
-              <div className="relative w-24 h-24 mx-auto flex items-center justify-center">
-                <div
-                  className="absolute inset-0 rounded-full border-2 border-dashed border-[#e2136e] animate-spin"
-                  style={{ animationDuration: '6s' }}
-                />
-                <div className="relative z-10 w-18 h-18 rounded-2xl bg-black border border-[#e2136e]/50 flex flex-col items-center justify-center shadow-[0_0_24px_rgba(226,19,110,0.3)]">
-                  <span className="font-mono text-2xl font-black text-white tabular-nums leading-none">
-                    {secondsLeft}
-                  </span>
-                  <span className="text-[10px] text-pink-300 font-semibold mt-0.5">সেকেন্ড</span>
+          {/* =============================================================== */}
+          {/* STEP 2: Pending Receipt + Countdown + Immediate WhatsApp Link   */}
+          {/* =============================================================== */}
+          {step === 'handoff' && submittedOrder && (
+            <div className="p-5 sm:p-6 space-y-4">
+              <div className="text-center space-y-2">
+                <div className="w-12 h-12 mx-auto rounded-2xl bg-[#25D366]/15 border border-[#25D366]/40 text-[#25D366] flex items-center justify-center">
+                  <ShieldCheck className="w-6 h-6" />
                 </div>
-              </div>
-
-              <div className="space-y-2">
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-bold">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>অর্ডার স্ট্যাটাস: Pending (যাচাইয়ের অপেক্ষায়)</span>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[11px] font-bold">
+                  <Clock className="w-3 h-3" />
+                  <span>Pending · ম্যানুয়াল যাচাইয়ের অপেক্ষায়</span>
                 </div>
-
-                <h3 className="text-lg sm:text-xl font-black text-white">
-                  অনুগ্রহ করে অপেক্ষা করুন...
+                <h3 className="text-base sm:text-lg font-bold text-white">
+                  WhatsApp-এ আপনার অর্ডার সামারি পাঠান
                 </h3>
-                <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-sm mx-auto">
-                  আপনার Transaction ID সংরক্ষণ করা হয়েছে।{' '}
-                  <strong className="text-white">{secondsLeft} সেকেন্ড</strong> পর স্বয়ংক্রিয়ভাবে অ্যাডমিনের{' '}
-                  <strong className="text-emerald-300">WhatsApp</strong>-এ নিয়ে যাওয়া হবে।
+                <p className="text-xs text-zinc-300 leading-relaxed max-w-sm mx-auto">
+                  {autoRedirectDone
+                    ? 'WhatsApp ওপেন না হলে নিচের বাটনে ট্যাপ করে প্রস্তুত মেসেজটি পাঠান।'
+                    : `${secondsLeft} সেকেন্ড পর স্বয়ংক্রিয়ভাবে WhatsApp ওপেন হবে — অথবা এখনই নিচের বাটনে ট্যাপ করুন।`}
                 </p>
               </div>
 
               {/* Progress Bar */}
-              <div className="w-full max-w-xs mx-auto space-y-1.5">
-                <div className="h-2 w-full bg-white/10 rounded-full overflow-hidden p-0.5">
-                  <div
-                    className="h-full rounded-full transition-all duration-700 bg-gradient-to-r from-[#e2136e] to-[#25D366]"
-                    style={{ width: `${progressPercent}%` }}
-                  />
+              {!autoRedirectDone && (
+                <div className="space-y-1">
+                  <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-[#ff2a85] to-[#25D366] transition-all duration-700"
+                      style={{ width: `${progressPercent}%` }}
+                    />
+                  </div>
                 </div>
-                <span className="text-[11px] text-zinc-400 block">
-                  অ্যাডমিনের সাথে যোগাযোগ ও যাচাই সম্পন্ন হওয়ার পরই অ্যাকাউন্ট হস্তান্তর করা হবে।
-                </span>
-              </div>
+              )}
 
-              <div className="p-3 rounded-xl bg-white/[0.03] border border-white/10 text-xs text-zinc-300 max-w-sm mx-auto space-y-1">
-                <div>
-                  আইডি কোড: <strong className="text-white font-mono">{account.code}</strong> · মূল্য:{' '}
-                  <strong className="text-white">{finalPrice} ৳</strong>
+              {/* Saved Bengali Order Summary Receipt */}
+              <div className="p-4 rounded-2xl bg-black/50 border border-white/10 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+                  <span className="text-zinc-400">অ্যাকাউন্ট আইডি</span>
+                  <span className="font-mono font-bold text-white">{submittedOrder.accountCode}</span>
                 </div>
-                <div>
-                  Transaction ID:{' '}
-                  <strong className="text-amber-300 font-mono">{trxId.trim().toUpperCase()}</strong>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-zinc-400">নির্ধারিত মূল্য</span>
+                  <span className="font-mono font-bold text-white">{formatBDT(submittedOrder.price)}</span>
                 </div>
-              </div>
-
-              {/* Hidden anchor for iframe-safe fallback trigger */}
-              <a
-                ref={waAnchorRef}
-                href={redirectUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="sr-only"
-                aria-hidden="true"
-              >
-                Open WhatsApp
-              </a>
-            </div>
-          )}
-
-          {/* ============================================================== */}
-          {/* STEP 3: WHATSAPP REDIRECT SCREEN (Customer sends message self) */}
-          {/* ============================================================== */}
-          {step === 'redirecting' && (
-            <div className="p-6 sm:p-8 text-center space-y-5 animate-in fade-in duration-300">
-              <div className="relative w-20 h-20 mx-auto flex items-center justify-center">
-                <div
-                  className="absolute inset-0 rounded-full bg-emerald-500/20 animate-ping"
-                  style={{ animationDuration: '2s' }}
-                />
-                <div className="relative z-10 w-16 h-16 rounded-3xl bg-[#25D366] text-white flex items-center justify-center shadow-[0_0_28px_rgba(37,211,102,0.55)]">
-                  <MessageCircle className="w-8 h-8 fill-white" />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-zinc-400">পেমেন্ট মাধ্যম</span>
+                  <span className="font-semibold text-zinc-100">
+                    {submittedOrder.method === 'bKash' ? 'bKash Personal' : 'Nagad Personal'} (Send Money)
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-zinc-400">সেন্ডার নম্বর</span>
+                  <span className="font-mono text-zinc-100">{submittedOrder.senderNumber}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-zinc-400">Transaction ID</span>
+                  <span className="font-mono font-bold text-amber-300">{submittedOrder.trxId}</span>
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <h3 className="text-lg sm:text-xl font-black text-white">
-                  WhatsApp-এ যোগাযোগ করুন
-                </h3>
-                <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-sm mx-auto">
-                  আপনার Transaction ID ও অর্ডারের তথ্য প্রস্তুত করা হয়েছে। WhatsApp ওপেন হলে নিজে{' '}
-                  <strong className="text-white">Send</strong> বাটনে চাপুন এবং অ্যাডমিনের যাচাইয়ের জন্য অপেক্ষা করুন।
-                </p>
-              </div>
-
-              <div className="pt-1 space-y-2.5 max-w-xs mx-auto">
+              {/* Primary Immediate WhatsApp Action (Uses existing WhatsApp number via wa.me) */}
+              <div className="space-y-2 pt-1">
                 <a
+                  ref={waAnchorRef}
                   href={redirectUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full py-3.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-[0_4px_20px_rgba(37,211,102,0.4)] transition-all cursor-pointer active:scale-98"
+                  className="w-full py-3.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#1fc05c] text-black font-bold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-lg"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  <span>WhatsApp-এ মেসেজ পাঠান</span>
+                  <span>Open WhatsApp Now</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
 
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 text-xs font-semibold transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-zinc-300 text-xs font-semibold transition-colors cursor-pointer"
                 >
                   বন্ধ করুন
                 </button>
@@ -687,6 +769,6 @@ Transaction ID: ${cleanTrxId}
           )}
         </div>
       </div>
-    </>
+    </div>
   );
 };

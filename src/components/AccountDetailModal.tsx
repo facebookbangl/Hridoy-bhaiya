@@ -443,7 +443,7 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
                     ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed border border-zinc-700'
                     : isPending
                     ? 'bg-amber-900/60 text-amber-200 cursor-not-allowed border border-amber-500/40'
-                    : 'bg-[#ff2a85] hover:bg-[#e01972] shadow-[0_4px_20px_rgba(255,42,133,0.4)] active:scale-95 animate-pulse-subtle'
+                    : 'bg-[#E2136E] hover:bg-[#c80f60] border border-pink-400/30 shadow-[0_4px_18px_rgba(226,19,110,0.35)] active:scale-[0.98]'
                 }`}
               >
                 <ShoppingBag className="w-4 h-4 shrink-0" />

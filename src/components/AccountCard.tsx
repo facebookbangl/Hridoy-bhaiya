@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Shield, Flame, Sparkles, CheckCircle2, Share2,
-  Image as ImageIcon, Video, ChevronLeft, ChevronRight
+  Image as ImageIcon, Video, ChevronLeft, ChevronRight, ShoppingBag
 } from 'lucide-react';
 import { Account } from '../types';
 import { extractYouTubeId } from '../utils/mediaStorage';
@@ -256,15 +256,16 @@ export const AccountCard: React.FC<AccountCardProps> = React.memo(({
                 onBuy(account);
               }}
               disabled={isSold || isPending}
-              className={`px-3 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-xl shrink-0 whitespace-nowrap select-none touch-manipulation transition-colors cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-bold rounded-xl shrink-0 whitespace-nowrap select-none touch-manipulation transition-all cursor-pointer flex items-center gap-1.5 ${
                 isSold
                   ? 'bg-zinc-800 text-zinc-400 cursor-not-allowed border border-zinc-700'
                   : isPending
                   ? 'bg-amber-950/80 text-amber-300 border border-amber-500/40 cursor-not-allowed'
-                  : 'bg-gradient-to-r from-[#ff2a85] to-[#ff1a53] hover:from-[#e01972] hover:to-[#e60f44] text-white active:scale-95 animate-pulse-subtle'
+                  : 'bg-[#E2136E] hover:bg-[#c80f60] text-white border border-pink-400/30 shadow-[0_4px_14px_rgba(226,19,110,0.3)] active:scale-[0.97]'
               }`}
             >
-              {isSold ? 'বিক্রি শেষ' : isPending ? 'ডিল চলছে' : 'Buy Now'}
+              {!isSold && !isPending && <ShoppingBag className="w-3.5 h-3.5 shrink-0" />}
+              <span>{isSold ? 'বিক্রি শেষ' : isPending ? 'ডিল চলছে' : 'Buy Now'}</span>
             </button>
           </div>
         </div>
