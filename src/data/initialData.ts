@@ -41,6 +41,62 @@ export const initialSiteSettings: SiteSettings = {
 
 export const initialAccounts: Account[] = [
   {
+    id: "ff_direct_25",
+    code: "FF-125",
+    title: "🔥 বানি MP40 FREE FIRE ID | Lv.70 • 11,605 Likes • 369 Weapons • 60 Emotes • মাত্র ১,৫০০ টাকা! | ZERO POINT FF",
+    level: 70,
+    evo: 7,
+    emotes: 60,
+    price: 1500,
+    image: "/assets/aistudio/file_000000005ef8920bbc53260df3047aa7_68ccfabf.png",
+    images: [
+      "/assets/aistudio/file_000000005ef8920bbc53260df3047aa7_68ccfabf.png"
+    ],
+    videoUrl: "/assets/aistudio/VID-20261230-WA0029_ded13388.mp4",
+    videoType: "direct",
+    sold: false,
+    status: "available",
+    server: "Bangladesh",
+    featured: true,
+    description: `🔥 বানি MP40 অস্থির কালেকশন Free Fire ID মাত্র ১,৫০০ টাকায়! 🔥
+
+🏆 Account Highlights:
+✅ Account Code: FF-125
+✅ Account Level: 70
+✅ Likes: 11,605+
+✅ Server: Bangladesh
+✅ Name Change Card: ১টি আছে
+✅ Trusted Deal
+
+🔫 ওয়েপন গ্যালারি (মোট ৩৬৯টি স্কিন):
+🔥 ৭টি Artifact (Evo) স্কিন | ৬২টি Mythic | ৯২টি Epic | ১৯৮টি Rare | ১০টি Uncommon
+✔️ MP40 - Crazy Bunny (বানি MP40)
+✔️ MP5 - Candy Bunny
+✔️ UMP - Booyah Day 2021 (Lv.5)
+✔️ M1887 (Custom) (Lv.4)
+✔️ M1014 - Apocalyptic Red (Lv.2)
+✔️ M4A1 - Scorching Sands | M14 - Haunt's Outrage
+✔️ Fist - Cobra (মোট ২টি ফিস্ট)
+✔️ Gloo Wall - Top Criminal সহ ২১টি গ্লু ওয়াল স্কিন
+
+👕 ভল্ট ও ফ্যাশন কালেকশন:
+✔️ ৮৭টি Full Bundles | ১৪৩টি Head/Hair | ৯৮টি Masks | ৩৮টি Facepaint
+✔️ ২৫৬টি Tops | ১৭৭টি Pants | ১৬৫টি Shoes | ৩টি Overalls
+✔️ রেয়ার কালেকশন: Bunny Warrior Bundle, Candy Bunny Overall, Classic Jazz Pants, Fluorescent Angelic Pants, Dragon Bandana, Cloaked Terror, Bandit Bundle, Wizard of Blizzards, Steel Cowboy সহ আরও অনেক!
+
+🎭 ইমোট ও অ্যানিমেশন:
+✔️ ৬০টি Emotes (Golden Heist, Blade Skating, Ten Shadows Technic, Flowers of Love, LOL, Top Scorer, Power of Money, Dab ইত্যাদি)
+✔️ ৪টি Animation / Entrance | Skydive - Unseen Claw
+✔️ ১৮টি গাড়ির স্কিন (Sports Car - Golden L BTS সহ)
+✔️ ৬১টি Backpacks | ৭৮টি Loot Boxes | ৫৯টি Parachutes | ২৯টি Skyboards | ২১টি Pins | ২৫১টি Banners | ২৯১টি Avatars
+
+💰 Price: মাত্র ১,৫০০ টাকা!
+📩 আগ্রহীরা দ্রুত অর্ডার করুন অথবা WhatsApp-এ যোগাযোগ করুন: 01356149398
+
+❤️ ZERO POINT FF
+বিশ্বাসই আমাদের শক্তি।`
+  },
+  {
     id: "ff_direct_24",
     code: "FF-124",
     title: "🔥 PREMIUM FREE FIRE ID | Lv.75 • 14 Evo • 20,944+ Likes • 123 Emotes • 377 Hair • মাত্র ৩০,০০০ টাকা! | ZERO POINT FF",
