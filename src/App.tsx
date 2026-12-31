@@ -30,6 +30,7 @@ import { DiamondTopUpModal } from './components/DiamondTopUpModal';
 import { WelcomePopupModal } from './components/WelcomePopupModal';
 import { YouTubeSubscribeModal } from './components/YouTubeSubscribeModal';
 import { PinnedTutorialCard } from './components/PinnedTutorialCard';
+import { AdminHeroBanner } from './components/AdminHeroBanner';
 import { Toast } from './components/Toast';
 import { shareAccountPost } from './utils/mediaStorage';
 import { formatWhatsAppUrl, OFFICIAL_WHATSAPP_NUMBER } from './utils/whatsapp';
@@ -1030,15 +1031,8 @@ export default function App() {
       />
 
       <main className="max-w-6xl mx-auto px-3.5 sm:px-6 w-full pt-4 space-y-5">
-        {/* Notice Bar */}
-        <div className="glass-panel p-3.5 sm:p-4 rounded-2xl flex items-start sm:items-center gap-3 border-l-4 border-l-[#ff2a85]">
-          <div className="w-8 h-8 rounded-xl glass-badge-pink flex items-center justify-center text-[#ff2a85] shrink-0">
-            <Zap className="w-4 h-4" />
-          </div>
-          <div className="text-xs sm:text-sm text-zinc-200 leading-relaxed flex-1">
-            {settings.noticeText.replace(/^[📌\s]*নির্দেশনা:\s*/, '')}
-          </div>
-        </div>
+        {/* Official Admin Showcase Banner (Replaced top payment notice bar) */}
+        <AdminHeroBanner whatsappNumber={settings.whatsappNumber} />
 
         {/* Hero Trust Highlights Strip */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
