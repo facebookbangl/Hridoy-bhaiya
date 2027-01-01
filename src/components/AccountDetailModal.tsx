@@ -8,6 +8,7 @@ import { Account } from '../types';
 import { getYouTubeEmbedUrl } from '../utils/mediaStorage';
 import { trackPixelViewContent } from '../utils/metaPixel';
 import { formatAccountWhatsAppOrderMessage, formatWhatsAppUrl } from '../utils/whatsapp';
+import { getNewYearPricing, formatBnAmount } from '../utils/newYearDiscount';
 import { OptimizedVideoPlayer } from './OptimizedVideoPlayer';
 
 interface AccountDetailModalProps {
@@ -73,6 +74,7 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
 
   const isSold = Boolean(account.sold || account.status === 'sold');
   const isPending = account.status === 'pending';
+  const pricing = getNewYearPricing(account.price);
 
   // Direct WhatsApp fast order link
   const directWaMessage = formatAccountWhatsAppOrderMessage(account);
@@ -337,8 +339,18 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
             </div>
 
             <div className="bg-black/60 border border-[#ff2a85]/30 px-4 py-2.5 rounded-2xl shrink-0 self-start sm:self-auto text-right">
-              <span className="text-2xl sm:text-3xl font-black text-white tabular-nums">
-                {account.price.toLocaleString('bn-BD')}
+              {pricing.hasDiscount && (
+                <div className="flex items-center justify-end gap-1.5 mb-0.5">
+                  <span className="text-xs text-zinc-400 line-through tabular-nums">
+                    ৳{formatBnAmount(pricing.originalPrice)}
+                  </span>
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[10px] font-bold tabular-nums">
+                    New Year -৳{formatBnAmount(pricing.discountAmount)}
+                  </span>
+                </div>
+              )}
+              <span className="text-2xl sm:text-3xl font-black text-white tabular-nums block leading-tight">
+                {formatBnAmount(pricing.finalPrice)}
                 <span className="text-lg font-bold text-[#ff2a85] ml-1">৳</span>
               </span>
             </div>

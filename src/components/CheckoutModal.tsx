@@ -17,6 +17,7 @@ import {
 import { Account, SiteSettings, Order } from '../types';
 import { initialSiteSettings } from '../data/initialData';
 import { formatWhatsAppUrl, OFFICIAL_WHATSAPP_NUMBER } from '../utils/whatsapp';
+import { getNewYearPricing, formatBnAmount } from '../utils/newYearDiscount';
 import { trackPixelInitiateCheckout, trackPixelContact } from '../utils/metaPixel';
 import { safeSessionGet } from '../utils/safeStorage';
 
@@ -33,6 +34,8 @@ type ModalStep = 'payment_form' | 'handoff';
 
 // Strict 11-digit Bangladesh mobile number format (e.g., 017XXXXXXXX, 018XXXXXXXX, etc.)
 const BD_PHONE_REGEX = /^01[3-9]\d{8}$/;
+// bKash Personal single Send Money limit helper threshold
+const BKASH_SINGLE_LIMIT = 30000;
 
 function clampCountdown(val: unknown): number {
   const num = Math.round(Number(val));
@@ -68,17 +71,27 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   const [step, setStep] = useState<ModalStep>('payment_form');
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethod>('bKash');
+  const [splitMode, setSplitMode] = useState<boolean>(false);
+  const [splitPreset, setSplitPreset] = useState<'equal' | 'cap25k'>('equal');
   const [copiedState, setCopiedState] = useState<boolean>(false);
   const [senderNumber, setSenderNumber] = useState<string>('');
   const [trxId, setTrxId] = useState<string>('');
+  const [trxId2, setTrxId2] = useState<string>('');
   const [senderError, setSenderError] = useState<string | null>(null);
   const [trxError, setTrxError] = useState<string | null>(null);
+  const [trxError2, setTrxError2] = useState<string | null>(null);
 
   // Handoff & countdown state
   const [secondsLeft, setSecondsLeft] = useState<number>(configuredCountdown);
   const [totalCountdown, setTotalCountdown] = useState<number>(configuredCountdown);
   const [redirectUrl, setRedirectUrl] = useState<string>('');
   const [submittedOrder, setSubmittedOrder] = useState<Order | null>(null);
+  const [submittedSplit, setSubmittedSplit] = useState<{
+    first: number;
+    second: number;
+    trx1: string;
+    trx2: string;
+  } | null>(null);
   const [autoRedirectDone, setAutoRedirectDone] = useState<boolean>(false);
 
   const waAnchorRef = useRef<HTMLAnchorElement | null>(null);
@@ -93,15 +106,24 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   // Reset form cleanly whenever a different account is opened
   useEffect(() => {
     if (!account) return;
+    const accNyPricing = getNewYearPricing(account.price);
+    const accCouponDiscount = appliedCoupon === 'YT100' ? 100 : 0;
+    const accFinal = Math.max(0, accNyPricing.finalPrice - accCouponDiscount);
     setStep('payment_form');
+    setSplitMode(accFinal > BKASH_SINGLE_LIMIT);
+    setSplitPreset('equal');
     setCopiedState(false);
+    setTrxId('');
+    setTrxId2('');
     setSenderError(null);
     setTrxError(null);
+    setTrxError2(null);
     setAutoRedirectDone(false);
     setSubmittedOrder(null);
+    setSubmittedSplit(null);
     setRedirectUrl('');
     trackPixelInitiateCheckout(account);
-  }, [account?.id]);
+  }, [account?.id, appliedCoupon]);
 
   // Lock body scroll & handle Escape key while modal is open
   useEffect(() => {
@@ -159,8 +181,10 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   if (!account) return null;
 
-  const discountAmount = appliedCoupon === 'YT100' ? 100 : 0;
-  const finalPrice = Math.max(0, account.price - discountAmount);
+  const nyPricing = getNewYearPricing(account.price);
+  const couponDiscount = appliedCoupon === 'YT100' ? 100 : 0;
+  const discountAmount = nyPricing.discountAmount + couponDiscount;
+  const finalPrice = Math.max(0, nyPricing.finalPrice - couponDiscount);
 
   const isBkash = selectedMethod === 'bKash';
   const activeNumber = isBkash ? existingBkashNumber : existingNagadNumber;
@@ -168,12 +192,32 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const activeMethodBn = isBkash ? 'বিকাশ পার্সোনাল (bKash Personal)' : 'নগদ পার্সোনাল (Nagad Personal)';
   const activeAccentHex = isBkash ? '#E2136E' : '#F7941D';
 
+  // Split payment calculation for accounts priced above 30,000 BDT
+  const needsSplitOption = finalPrice > BKASH_SINGLE_LIMIT;
+  const isSplitActive = needsSplitOption && splitMode;
+  const canUseCap25k = needsSplitOption && finalPrice - 25000 > 0 && finalPrice - 25000 <= BKASH_SINGLE_LIMIT;
+
+  const equalFirst = Math.ceil(finalPrice / 2);
+  const firstInstallment =
+    needsSplitOption
+      ? finalPrice > BKASH_SINGLE_LIMIT * 2
+        ? BKASH_SINGLE_LIMIT
+        : splitPreset === 'cap25k' && canUseCap25k
+        ? 25000
+        : equalFirst
+      : finalPrice;
+  const secondInstallment = needsSplitOption ? Math.max(0, finalPrice - firstInstallment) : 0;
+
   const handleSelectMethod = (method: PaymentMethod) => {
     if (method === selectedMethod) return;
     setSelectedMethod(method);
+    if (method === 'bKash' && finalPrice > BKASH_SINGLE_LIMIT) {
+      setSplitMode(true);
+    }
     setCopiedState(false);
     setSenderError(null);
     setTrxError(null);
+    setTrxError2(null);
     if (copyTimerRef.current) {
       window.clearTimeout(copyTimerRef.current);
       copyTimerRef.current = null;
@@ -216,9 +260,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     e.preventDefault();
     setSenderError(null);
     setTrxError(null);
+    setTrxError2(null);
 
     const normalizedSender = senderNumber.trim().replace(/[\s-]/g, '');
     const normalizedTrx = trxId.trim().toUpperCase();
+    const normalizedTrx2 = trxId2.trim().toUpperCase();
 
     let hasError = false;
 
@@ -231,17 +277,40 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }
 
     if (!normalizedTrx) {
-      setTrxError(`আপনার ${activeMethodTitle} Transaction ID (TrxID) লিখুন।`);
+      setTrxError(
+        isSplitActive
+          ? `১ম কিস্তির (${formatBDT(firstInstallment)}) Transaction ID লিখুন।`
+          : `আপনার ${activeMethodTitle} Transaction ID (TrxID) লিখুন।`
+      );
       hasError = true;
     } else if (normalizedTrx.length < 4 || !/^[A-Z0-9_-]+$/.test(normalizedTrx)) {
       setTrxError('সঠিক Transaction ID লিখুন (কমপক্ষে ৪ অক্ষরের ইংরেজি বর্ণ বা সংখ্যা)।');
       hasError = true;
     }
 
+    if (isSplitActive) {
+      if (!normalizedTrx2) {
+        setTrxError2(`২য় কিস্তির (${formatBDT(secondInstallment)}) Transaction ID লিখুন।`);
+        hasError = true;
+      } else if (normalizedTrx2.length < 4 || !/^[A-Z0-9_-]+$/.test(normalizedTrx2)) {
+        setTrxError2('সঠিক ২য় Transaction ID লিখুন (কমপক্ষে ৪ অক্ষরের ইংরেজি বর্ণ বা সংখ্যা)।');
+        hasError = true;
+      } else if (normalizedTrx2 === normalizedTrx) {
+        setTrxError2('১ম ও ২য় কিস্তির Transaction ID আলাদা হতে হবে।');
+        hasError = true;
+      }
+    }
+
     if (hasError) {
-      onShowToast('অনুগ্রহ করে সঠিক মোবাইল নম্বর ও Transaction ID দিন।');
+      onShowToast(
+        isSplitActive
+          ? 'অনুগ্রহ করে সঠিক নম্বর ও দুটি আলাদা Transaction ID দিন।'
+          : 'অনুগ্রহ করে সঠিক মোবাইল নম্বর ও Transaction ID দিন।'
+      );
       return;
     }
+
+    const storedTrxId = isSplitActive ? `${normalizedTrx} / ${normalizedTrx2}` : normalizedTrx;
 
     // Record pending order using existing persistence callback (POST /api/orders + local fallback)
     const pendingOrder: Order = {
@@ -253,7 +322,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       customerName: 'Customer',
       senderNumber: normalizedSender,
       method: selectedMethod, // 'bKash' | 'Nagad'
-      trxId: normalizedTrx,
+      trxId: storedTrxId,
       status: 'Pending', // Strictly manual verification — never auto-approved
       timestamp: new Date().toLocaleString('bn-BD'),
       couponCode: appliedCoupon || undefined,
@@ -261,7 +330,23 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     };
 
     onOrderSuccess(pendingOrder);
-    trackPixelContact(`Manual Order Inquiry (${selectedMethod}): ${account.code}`);
+    trackPixelContact(
+      `Manual Order Inquiry (${selectedMethod}${isSplitActive ? ' Split' : ''}): ${account.code}`
+    );
+
+    const paymentLines = isSplitActive
+      ? `পেমেন্ট ধরন: ২ কিস্তিতে (Split Send Money)
+১ম কিস্তি: ${formatBDT(firstInstallment)} · TrxID: ${normalizedTrx}
+২য় কিস্তি: ${formatBDT(secondInstallment)} · TrxID: ${normalizedTrx2}`
+      : `Transaction ID (TrxID): ${normalizedTrx}`;
+
+    const priceSummaryLines = nyPricing.hasDiscount
+      ? `মূল দাম: ${formatBDT(nyPricing.originalPrice)}
+New Year 2027 Discount: -${formatBDT(nyPricing.discountAmount)}${
+          couponDiscount > 0 ? `\nকুপন ছাড় (${appliedCoupon}): -${formatBDT(couponDiscount)}` : ''
+        }
+অফার মূল্য: ${formatBDT(finalPrice)}`
+      : `নির্ধারিত মূল্য: ${formatBDT(finalPrice)}`;
 
     // Build clean Bengali order summary for manual WhatsApp verification
     const bengaliSummary = `আসসালামু আলাইকুম ZERO POINT FF,
@@ -270,11 +355,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
 অ্যাকাউন্ট টাইটেল: ${account.title}
 অ্যাকাউন্ট আইডি: ${account.code}
-নির্ধারিত মূল্য: ${formatBDT(finalPrice)}
+${priceSummaryLines}
 পেমেন্ট মাধ্যম: ${activeMethodBn} (Send Money)
 প্রাপক নম্বর: ${activeNumber}
 সেন্ডার নম্বর: ${normalizedSender}
-Transaction ID (TrxID): ${normalizedTrx}
+${paymentLines}
 স্ট্যাটাস: Pending (ম্যানুয়াল যাচাইয়ের অপেক্ষায়)
 
 প্রয়োজনে আমি পেমেন্টের স্ক্রিনশটও পাঠিয়ে দেব। ধন্যবাদ।`;
@@ -283,6 +368,16 @@ Transaction ID (TrxID): ${normalizedTrx}
     const waUrl = formatWhatsAppUrl(existingWhatsAppNumber, bengaliSummary);
 
     setSubmittedOrder(pendingOrder);
+    setSubmittedSplit(
+      isSplitActive
+        ? {
+            first: firstInstallment,
+            second: secondInstallment,
+            trx1: normalizedTrx,
+            trx2: normalizedTrx2,
+          }
+        : null
+    );
     setRedirectUrl(waUrl);
     setTotalCountdown(configuredCountdown);
     setSecondsLeft(configuredCountdown);
@@ -353,11 +448,11 @@ Transaction ID (TrxID): ${normalizedTrx}
         {/* Scrollable Content */}
         <div className="overflow-y-auto flex-1 overscroll-contain">
           {/* Pre-loaded Read-Only Account Summary */}
-          <div className="px-5 py-3.5 bg-white/[0.025] border-b border-white/10 flex items-center gap-3.5">
+          <div className="px-4 py-2.5 bg-white/[0.025] border-b border-white/10 flex items-center gap-3">
             <img
               src={account.image}
               alt={account.title}
-              className="w-13 h-13 rounded-xl object-cover border border-white/15 shrink-0 bg-black"
+              className="w-11 h-11 rounded-xl object-cover border border-white/15 shrink-0 bg-black"
             />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 mb-0.5">
@@ -368,18 +463,29 @@ Transaction ID (TrxID): ${normalizedTrx}
                   Lv.{account.level}
                 </span>
               </div>
-              <h3 className="text-xs sm:text-[13px] font-semibold text-zinc-100 leading-snug line-clamp-2">
+              <h3 className="text-xs font-semibold text-zinc-100 leading-snug truncate">
                 {account.title}
               </h3>
             </div>
             <div className="text-right shrink-0 pl-2 border-l border-white/10">
-              <span className="text-[10px] text-zinc-400 block">প্রদেয় মূল্য</span>
-              <div className="text-base sm:text-lg font-extrabold text-white font-mono tabular-nums leading-tight mt-0.5">
+              {nyPricing.hasDiscount ? (
+                <div className="flex items-center justify-end gap-1 leading-none mb-0.5">
+                  <span className="text-[10px] text-zinc-400 line-through tabular-nums">
+                    ৳{formatBnAmount(nyPricing.originalPrice)}
+                  </span>
+                  <span className="text-[9.5px] font-bold text-amber-300 tabular-nums">
+                    -৳{formatBnAmount(nyPricing.discountAmount)}
+                  </span>
+                </div>
+              ) : (
+                <span className="text-[10px] text-zinc-400 block">মূল্য</span>
+              )}
+              <div className="text-base font-extrabold text-white font-mono tabular-nums leading-tight">
                 {formatBDT(finalPrice)}
               </div>
-              {appliedCoupon && (
-                <span className="text-[10px] font-semibold text-emerald-400 block mt-0.5">
-                  -৳{discountAmount} ছাড়
+              {couponDiscount > 0 && (
+                <span className="text-[10px] font-semibold text-emerald-400 block">
+                  -৳{couponDiscount} কুপন
                 </span>
               )}
             </div>
@@ -389,7 +495,7 @@ Transaction ID (TrxID): ${normalizedTrx}
           {/* STEP 1: Method Tabs + Instructions + Copy + Validated Form      */}
           {/* =============================================================== */}
           {step === 'payment_form' && (
-            <form onSubmit={handleConfirmSubmit} noValidate className="p-5 space-y-4">
+            <form onSubmit={handleConfirmSubmit} noValidate className="p-4 space-y-3.5">
               {/* 1. Original Fintech Method Tabs (NO official logo impersonations) */}
               <div className="space-y-2">
                 <span className="text-[11px] font-semibold text-zinc-300 block">
@@ -466,94 +572,155 @@ Transaction ID (TrxID): ${normalizedTrx}
                 </div>
               </div>
 
-              {/* 2. Payment Instructions & Copy Number Card */}
+              {/* 2. Simple Payment Instructions & Copy Number Card */}
               <div
-                className="rounded-2xl border p-4 space-y-3.5 transition-colors duration-200"
+                className="rounded-2xl border p-4 space-y-3 transition-colors duration-200"
                 style={{
-                  borderColor: isBkash ? 'rgba(226,19,110,0.45)' : 'rgba(247,148,29,0.45)',
+                  borderColor: isBkash ? 'rgba(226,19,110,0.4)' : 'rgba(247,148,29,0.4)',
                   background: isBkash
-                    ? 'linear-gradient(180deg, rgba(226,19,110,0.12) 0%, rgba(14,7,22,0.7) 100%)'
-                    : 'linear-gradient(180deg, rgba(247,148,29,0.12) 0%, rgba(14,7,22,0.7) 100%)',
+                    ? 'linear-gradient(180deg, rgba(226,19,110,0.1) 0%, rgba(14,7,22,0.55) 100%)'
+                    : 'linear-gradient(180deg, rgba(247,148,29,0.1) 0%, rgba(14,7,22,0.55) 100%)',
                 }}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: activeAccentHex }}
-                    />
-                    <span className="text-xs sm:text-sm font-bold text-white truncate">
-                      {activeMethodTitle}
+                {/* Personal Number + One-click Copy */}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-[11px] text-zinc-300">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: activeAccentHex }}
+                      />
+                      <span className="truncate font-medium">{activeMethodTitle} · Send Money</span>
+                    </div>
+                    <span className="font-mono text-xl sm:text-[22px] font-extrabold tracking-wider text-white tabular-nums select-all block mt-0.5 truncate">
+                      {activeNumber}
                     </span>
                   </div>
-                  <span
-                    className="text-[10px] font-bold px-2.5 py-0.5 rounded-md border shrink-0"
-                    style={{
-                      color: isBkash ? '#ff85b8' : '#ffc278',
-                      borderColor: isBkash ? 'rgba(226,19,110,0.45)' : 'rgba(247,148,29,0.45)',
-                      backgroundColor: isBkash ? 'rgba(226,19,110,0.16)' : 'rgba(247,148,29,0.16)',
-                    }}
+
+                  <button
+                    type="button"
+                    onClick={handleCopyNumber}
+                    className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer active:scale-95 touch-manipulation ${
+                      copiedState
+                        ? 'bg-emerald-500 text-black'
+                        : isBkash
+                        ? 'bg-[#E2136E] hover:bg-[#c80f60] text-white'
+                        : 'bg-[#F7941D] hover:bg-[#de8112] text-black'
+                    }`}
                   >
-                    Send Money Only
-                  </span>
+                    {copiedState ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
                 </div>
 
-                {/* Read-only Payable Amount + Existing Personal Number & Copy */}
-                <div className="grid grid-cols-1 sm:grid-cols-[130px_1fr] gap-2.5">
-                  <div className="p-3 rounded-xl bg-black/60 border border-white/10">
-                    <span className="text-[10px] text-zinc-400 block">পাঠানোর পরিমাণ</span>
-                    <span className="font-mono text-lg font-extrabold text-white tabular-nums block mt-0.5">
+                <div className="h-px bg-white/10" />
+
+                {/* Clean Amount Row (auto-simplified 2-part split for > ৳30,000 IDs) */}
+                {needsSplitOption ? (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11.5px] font-medium text-zinc-200">
+                        {isBkash ? '৩০,০০০৳+ তাই ২ বারে পাঠান' : '২ বারে পাঠানোর সুবিধা'}
+                      </span>
+                      <div className="inline-flex rounded-lg bg-black/50 p-0.5 border border-white/10 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSplitMode(true);
+                            setTrxError(null);
+                            setTrxError2(null);
+                          }}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                            isSplitActive
+                              ? isBkash
+                                ? 'bg-[#E2136E] text-white'
+                                : 'bg-[#F7941D] text-black'
+                              : 'text-zinc-400 hover:text-white'
+                          }`}
+                        >
+                          ২ বার
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSplitMode(false);
+                            setTrxError(null);
+                            setTrxError2(null);
+                          }}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                            !isSplitActive
+                              ? 'bg-white/20 text-white'
+                              : 'text-zinc-400 hover:text-white'
+                          }`}
+                        >
+                          ১ বার
+                        </button>
+                      </div>
+                    </div>
+
+                    {isSplitActive ? (
+                      <div className="space-y-1.5">
+                        <div className="grid grid-cols-2 divide-x divide-white/10 rounded-xl bg-black/45 border border-white/10">
+                          <div className="px-3 py-2 text-center">
+                            <span className="text-[10.5px] text-zinc-400 block">১ম বার</span>
+                            <span className="font-mono text-base font-extrabold text-white tabular-nums block">
+                              {formatBDT(firstInstallment)}
+                            </span>
+                          </div>
+                          <div className="px-3 py-2 text-center">
+                            <span className="text-[10.5px] text-zinc-400 block">২য় বার</span>
+                            <span className="font-mono text-base font-extrabold text-white tabular-nums block">
+                              {formatBDT(secondInstallment)}
+                            </span>
+                          </div>
+                        </div>
+                        {canUseCap25k && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSplitPreset((prev) => (prev === 'equal' ? 'cap25k' : 'equal'))
+                            }
+                            className="text-[11px] text-zinc-400 hover:text-white underline underline-offset-2 transition-colors cursor-pointer block"
+                          >
+                            {splitPreset === 'equal'
+                              ? `অথবা ৳25,000 + ${formatBDT(finalPrice - 25000)} করে পাঠান`
+                              : `সমান ২ ভাগে (${formatBDT(equalFirst)} + ${formatBDT(finalPrice - equalFirst)}) পাঠান`}
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between text-xs px-1">
+                        <span className="text-zinc-400">পাঠানোর পরিমাণ</span>
+                        <span className="font-mono text-base font-extrabold text-white tabular-nums">
+                          {formatBDT(finalPrice)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-zinc-400">পাঠানোর পরিমাণ</span>
+                    <span className="font-mono text-base font-extrabold text-white tabular-nums">
                       {formatBDT(finalPrice)}
                     </span>
                   </div>
+                )}
 
-                  <div className="p-3 rounded-xl bg-black/60 border border-white/10 flex items-center justify-between gap-2.5">
-                    <div className="min-w-0">
-                      <span className="text-[10px] text-zinc-400 block">
-                        {activeMethodTitle} নম্বর
-                      </span>
-                      <span className="font-mono text-lg font-extrabold tracking-wider text-white tabular-nums select-all block mt-0.5 truncate">
-                        {activeNumber}
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={handleCopyNumber}
-                      className={`px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer active:scale-95 touch-manipulation ${
-                        copiedState
-                          ? 'bg-emerald-500 text-black'
-                          : isBkash
-                          ? 'bg-[#E2136E] hover:bg-[#c80f60] text-white'
-                          : 'bg-[#F7941D] hover:bg-[#de8112] text-black'
-                      }`}
-                    >
-                      {copiedState ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 stroke-[3]" />
-                          <span>Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>Copy</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Short Bengali Send Money Instructions */}
-                <div className="space-y-1.5 text-[11.5px] text-zinc-200 leading-relaxed pt-0.5">
-                  <p>
-                    ১. উপরের নম্বরটি কপি করে আপনার {isBkash ? 'bKash' : 'Nagad'} অ্যাপ থেকে{' '}
-                    <strong className="text-white">Send Money</strong> করুন (Cash Out করবেন না)।
-                  </p>
-                  <p>
-                    ২. টাকা পাঠানোর পর যে নম্বর থেকে পাঠিয়েছেন সেটি এবং প্রাপ্ত{' '}
-                    <strong className="text-white">Transaction ID (TrxID)</strong> নিচে দিন।
-                  </p>
-                </div>
+                {/* One-line Bengali Send Money Note */}
+                <p className="text-[11.5px] text-zinc-300 leading-relaxed">
+                  {isSplitActive
+                    ? 'উপরের নম্বরে ২ বারে Send Money করে নিচে ২টি TrxID দিন। (Cash Out নয়)'
+                    : 'উপরের নম্বরে Send Money করে নিচে আপনার নম্বর ও TrxID দিন। (Cash Out নয়)'}
+                </p>
               </div>
 
               {/* 3. Sender Mobile Number & TrxID Inputs */}
@@ -603,7 +770,7 @@ Transaction ID (TrxID): ${normalizedTrx}
                   )}
                 </div>
 
-                {/* Transaction ID / TrxID */}
+                {/* Transaction ID / TrxID (1 or 2 fields for Split Payment) */}
                 <div className="space-y-1.5">
                   <label
                     htmlFor="checkout-trx-id"
@@ -611,7 +778,11 @@ Transaction ID (TrxID): ${normalizedTrx}
                   >
                     <span className="flex items-center gap-1.5">
                       <Hash className="w-3.5 h-3.5 text-zinc-400" />
-                      <span>Transaction ID (TrxID)</span>
+                      <span>
+                        {isSplitActive
+                          ? `১ম কিস্তির TrxID (${formatBDT(firstInstallment)})`
+                          : 'Transaction ID (TrxID)'}
+                      </span>
                       <span className="text-[#ff4d94]">*</span>
                     </span>
                     <span className="text-[10px] text-zinc-400 font-normal">
@@ -648,6 +819,53 @@ Transaction ID (TrxID): ${normalizedTrx}
                     </p>
                   )}
                 </div>
+
+                {isSplitActive && (
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="checkout-trx-id-2"
+                      className="text-xs font-semibold text-zinc-100 flex items-center justify-between gap-2"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Hash className="w-3.5 h-3.5 text-zinc-400" />
+                        <span>২য় কিস্তির TrxID ({formatBDT(secondInstallment)})</span>
+                        <span className="text-[#ff4d94]">*</span>
+                      </span>
+                      <span className="text-[10px] text-zinc-400 font-normal">
+                        আলাদা TrxID দিন
+                      </span>
+                    </label>
+                    <input
+                      id="checkout-trx-id-2"
+                      type="text"
+                      autoCapitalize="characters"
+                      autoComplete="off"
+                      value={trxId2}
+                      onChange={(e) => {
+                        setTrxId2(e.target.value.toUpperCase());
+                        if (trxError2) setTrxError2(null);
+                      }}
+                      placeholder={isBkash ? 'যেমন: BKL4P7X9Q2' : 'যেমন: 82R51NB4'}
+                      aria-invalid={Boolean(trxError2)}
+                      aria-describedby={trxError2 ? 'trx-id-error-2' : undefined}
+                      className={`w-full px-3.5 py-2.5 rounded-xl bg-black/70 border text-sm font-mono uppercase tracking-widest text-white placeholder-zinc-500 focus:outline-none transition-colors ${
+                        trxError2
+                          ? 'border-red-500 focus:border-red-400 ring-1 ring-red-500/40'
+                          : 'border-white/15 focus:border-white/50'
+                      }`}
+                    />
+                    {trxError2 && (
+                      <p
+                        id="trx-id-error-2"
+                        role="alert"
+                        className="text-[11px] text-red-400 flex items-start gap-1.5 pt-0.5"
+                      >
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>{trxError2}</span>
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* 4. Manual P2P Disclosure Note */}
@@ -737,10 +955,23 @@ Transaction ID (TrxID): ${normalizedTrx}
                   <span className="text-zinc-400">সেন্ডার নম্বর</span>
                   <span className="font-mono text-zinc-100">{submittedOrder.senderNumber}</span>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-zinc-400">Transaction ID</span>
-                  <span className="font-mono font-bold text-amber-300">{submittedOrder.trxId}</span>
-                </div>
+                {submittedSplit ? (
+                  <>
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+                      <span className="text-zinc-400">১ম কিস্তি ({formatBDT(submittedSplit.first)})</span>
+                      <span className="font-mono font-bold text-amber-300">{submittedSplit.trx1}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-zinc-400">২য় কিস্তি ({formatBDT(submittedSplit.second)})</span>
+                      <span className="font-mono font-bold text-amber-300">{submittedSplit.trx2}</span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-zinc-400">Transaction ID</span>
+                    <span className="font-mono font-bold text-amber-300">{submittedOrder.trxId}</span>
+                  </div>
+                )}
               </div>
 
               {/* Primary Immediate WhatsApp Action (Uses existing WhatsApp number via wa.me) */}

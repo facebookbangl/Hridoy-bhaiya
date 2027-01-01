@@ -4,6 +4,8 @@
  * and guards against any dummy/placeholder numbers.
  */
 
+import { getNewYearPricing, formatBnAmount } from './newYearDiscount';
+
 export const OFFICIAL_WHATSAPP_NUMBER = '01356149398';
 
 /**
@@ -46,12 +48,19 @@ export function formatAccountWhatsAppOrderMessage(account: {
       ? window.location.href
       : `https://zeropointff.com/?id=${encodeURIComponent(account.code)}`;
 
+  const pricing = getNewYearPricing(account.price);
+  const priceBlock = pricing.hasDiscount
+    ? `💰 মূল দাম: ৳${formatBnAmount(pricing.originalPrice)}
+🎉 New Year Discount: -৳${formatBnAmount(pricing.discountAmount)}
+🔥 অফার মূল্য: ৳${formatBnAmount(pricing.finalPrice)} (${pricing.finalPrice} BDT)`
+    : `💰 নির্ধারিত মূল্য: ${formatBnAmount(account.price)} ৳ (${account.price} BDT)`;
+
   return `আসসালামু আলাইকুম ZERO POINT FF,
 আমি এই Free Fire Account-টি কিনতে আগ্রহী:
 
 📌 আইডি কোড: ${account.code}
 🎮 টাইটেল: ${account.title}
-💰 নির্ধারিত মূল্য: ${account.price.toLocaleString('bn-BD')} ৳ (${account.price} BDT)
+${priceBlock}
 🔗 বর্তমান লিংক: ${currentUrl}
 
 আমি দ্রুত এই আইডিটি কেনার জন্য অর্ডার নিশ্চিত করতে চাই। অনুগ্রহ করে পেমেন্ট ভেরিফিকেশন ও হ্যান্ডওভার গাইডলাইন দিন। ধন্যবাদ!`;

@@ -31,9 +31,11 @@ import { WelcomePopupModal } from './components/WelcomePopupModal';
 import { YouTubeSubscribeModal } from './components/YouTubeSubscribeModal';
 import { PinnedTutorialCard } from './components/PinnedTutorialCard';
 import { AdminHeroBanner } from './components/AdminHeroBanner';
+import { NewYearPopup } from './components/NewYearPopup';
 import { Toast } from './components/Toast';
 import { shareAccountPost } from './utils/mediaStorage';
 import { formatWhatsAppUrl, OFFICIAL_WHATSAPP_NUMBER } from './utils/whatsapp';
+import { getNewYearPricing, formatBnAmount } from './utils/newYearDiscount';
 import { initMetaPixel, trackPixelPageView, trackPixelSearch } from './utils/metaPixel';
 import { safeGetItem, safeSetItem, safeGetJSON, safeSetJSON, safeSessionSet } from './utils/safeStorage';
 
@@ -630,7 +632,7 @@ export default function App() {
         "offers": {
           "@type": "Offer",
           "url": pageUrl,
-          "price": selectedDetailAccount.price,
+          "price": getNewYearPricing(selectedDetailAccount.price).finalPrice,
           "priceCurrency": "BDT",
           "priceValidUntil": "2028-12-31",
           "itemCondition": "https://schema.org/UsedCondition",
@@ -665,7 +667,7 @@ export default function App() {
                 "description": acc.description || `ফ্রি ফায়ার লেভেল ${acc.level} আইডি, ইভো গান: ${acc.evo}টি`,
                 "offers": {
                   "@type": "Offer",
-                  "price": acc.price,
+                  "price": getNewYearPricing(acc.price).finalPrice,
                   "priceCurrency": "BDT",
                   "availability": acc.sold ? "https://schema.org/SoldOut" : "https://schema.org/InStock"
                 }
@@ -764,9 +766,12 @@ export default function App() {
     const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
     const shareUrl = `${currentOrigin}/?id=${encodeURIComponent(account.code)}`;
 
+    const pricing = getNewYearPricing(account.price);
     const payload = {
-      title: `ZERO POINT FF - ${account.code} (${account.price}৳)`,
-      text: `🔥 ফ্রি ফায়ার আইডি ডিল! লেভেল: ${account.level}, ইভো গান: ${account.evo}টি। মূল্য: ${account.price} ৳`,
+      title: `ZERO POINT FF - ${account.code} (৳${formatBnAmount(pricing.finalPrice)})`,
+      text: pricing.hasDiscount
+        ? `🎉 New Year 2027 Offer! লেভেল: ${account.level}, ইভো গান: ${account.evo}টি। আগের দাম: ৳${formatBnAmount(pricing.originalPrice)} → অফার মূল্য: ৳${formatBnAmount(pricing.finalPrice)} (-৳${formatBnAmount(pricing.discountAmount)} ছাড়)`
+        : `🔥 ফ্রি ফায়ার আইডি ডিল! লেভেল: ${account.level}, ইভো গান: ${account.evo}টি। মূল্য: ${account.price} ৳`,
       url: shareUrl,
     };
 
@@ -820,7 +825,7 @@ export default function App() {
         pendingCount += 1;
       } else {
         availableCount += 1;
-        const p = Number(acc.price) || 0;
+        const p = getNewYearPricing(Number(acc.price) || 0).finalPrice;
         if (p > 0) {
           if (minAvailablePrice === undefined || p < minAvailablePrice) minAvailablePrice = p;
           if (maxAvailablePrice === undefined || p > maxAvailablePrice) maxAvailablePrice = p;
@@ -851,8 +856,9 @@ export default function App() {
         if (filterStatus === 'pending' && !isPending) return false;
         if (filterStatus === 'sold' && !isSold) return false;
 
-        if (minPrice !== '' && (acc.price || 0) < Number(minPrice)) return false;
-        if (maxPrice !== '' && (acc.price || 0) > Number(maxPrice)) return false;
+        const displayPrice = getNewYearPricing(acc.price || 0).finalPrice;
+        if (minPrice !== '' && displayPrice < Number(minPrice)) return false;
+        if (maxPrice !== '' && displayPrice > Number(maxPrice)) return false;
         if (minLevel !== '' && (acc.level || 0) < Number(minLevel)) return false;
         if (minEvo !== '' && (acc.evo || 0) < Number(minEvo)) return false;
         if (minPrime !== '' && getAccountPrimeLevel(acc) < Number(minPrime)) return false;
@@ -882,8 +888,12 @@ export default function App() {
           const numB = parseInt((b.code || '').replace(/\D/g, '') || '0', 10);
           return numB - numA;
         }
-        if (sortBy === 'price-desc') return (b.price || 0) - (a.price || 0);
-        if (sortBy === 'price-asc') return (a.price || 0) - (b.price || 0);
+        if (sortBy === 'price-desc') {
+          return getNewYearPricing(b.price || 0).finalPrice - getNewYearPricing(a.price || 0).finalPrice;
+        }
+        if (sortBy === 'price-asc') {
+          return getNewYearPricing(a.price || 0).finalPrice - getNewYearPricing(b.price || 0).finalPrice;
+        }
         if (sortBy === 'level-desc') return (b.level || 0) - (a.level || 0);
         // Default ('featured'): best accounts first
         const scoreDiff = getAccountQualityScore(b) - getAccountQualityScore(a);
@@ -1499,6 +1509,9 @@ export default function App() {
 
       {/* Floating WhatsApp Help */}
       <FloatingWhatsApp whatsappNumber={settings.whatsappNumber} />
+
+      {/* New Year Special Discount Campaign 2027 Pop-up */}
+      <NewYearPopup onViewOffers={handleNavigateToIds} />
 
       {/* Islamic Automatic Welcome Popup Modal */}
       <WelcomePopupModal

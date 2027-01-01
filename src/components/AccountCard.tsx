@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { Account } from '../types';
 import { extractYouTubeId } from '../utils/mediaStorage';
+import { getNewYearPricing, formatBnAmount } from '../utils/newYearDiscount';
 import { OptimizedVideoPlayer } from './OptimizedVideoPlayer';
 
 interface AccountCardProps {
@@ -48,6 +49,7 @@ export const AccountCard: React.FC<AccountCardProps> = React.memo(({
   const isPending = account.status === 'pending';
   const isSold = Boolean(account.sold || account.status === 'sold');
   const eagerLoad = index < 2;
+  const pricing = getNewYearPricing(account.price);
 
   return (
     <div
@@ -216,11 +218,23 @@ export const AccountCard: React.FC<AccountCardProps> = React.memo(({
           </div>
         </div>
 
-        {/* Card Footer with Price, Share, Details, and Buy Button */}
+        {/* Card Footer with New Year Discounted Price, Share, Details, and Buy Button */}
         <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 mt-auto">
-          <div className="text-xl sm:text-2xl font-bold text-white flex items-baseline gap-1 tabular-nums shrink-0 whitespace-nowrap leading-normal">
-            <span>{account.price.toLocaleString('bn-BD')}</span>
-            <span className="text-sm font-bold text-[#ff2a85]">৳</span>
+          <div className="flex flex-col shrink-0 leading-tight">
+            {pricing.hasDiscount && (
+              <div className="flex items-center gap-1.5 mb-0.5">
+                <span className="text-[11px] font-medium text-zinc-400 line-through tabular-nums whitespace-nowrap">
+                  ৳{formatBnAmount(pricing.originalPrice)}
+                </span>
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[10px] font-bold tabular-nums whitespace-nowrap">
+                  -৳{formatBnAmount(pricing.discountAmount)}
+                </span>
+              </div>
+            )}
+            <div className="text-xl sm:text-2xl font-bold text-white flex items-baseline gap-1 tabular-nums whitespace-nowrap leading-none">
+              <span>{formatBnAmount(pricing.finalPrice)}</span>
+              <span className="text-sm font-bold text-[#ff2a85]">৳</span>
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
