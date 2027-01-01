@@ -20,6 +20,8 @@ export interface Account {
   server?: string;
   description?: string;
   featured?: boolean;
+  booked?: boolean;
+  pinnedTop?: boolean;
 }
 
 export interface Review {

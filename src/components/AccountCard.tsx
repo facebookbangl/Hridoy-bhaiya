@@ -47,6 +47,7 @@ export const AccountCard: React.FC<AccountCardProps> = React.memo(({
   };
 
   const isPending = account.status === 'pending';
+  const isBooked = Boolean(account.booked && account.status !== 'sold' && !account.sold);
   const isSold = Boolean(account.sold || account.status === 'sold');
   const eagerLoad = index < 2;
   const pricing = getNewYearPricing(account.price);
@@ -133,8 +134,8 @@ export const AccountCard: React.FC<AccountCardProps> = React.memo(({
             </div>
           ) : isPending ? (
             <div className="absolute inset-0 bg-black/60 flex items-center justify-center z-10">
-              <span className="bg-amber-500 text-black text-xs sm:text-sm font-bold px-3 py-1 rounded-lg">
-                PENDING DEAL
+              <span className="bg-amber-500 text-black text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-lg tracking-wide shadow-lg">
+                {isBooked ? 'BOOKED' : 'PENDING DEAL'}
               </span>
             </div>
           ) : null}
@@ -179,8 +180,8 @@ export const AccountCard: React.FC<AccountCardProps> = React.memo(({
                   SOLD
                 </span>
               ) : isPending ? (
-                <span className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-semibold px-2 py-0.5 rounded">
-                  পেন্ডিং ডিল
+                <span className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-bold px-2 py-0.5 rounded">
+                  {isBooked ? 'BOOKED' : 'পেন্ডিং ডিল'}
                 </span>
               ) : (
                 <span className="glass-badge-emerald text-emerald-300 text-[11px] font-semibold px-2 py-0.5 rounded flex items-center gap-1">
@@ -279,7 +280,7 @@ export const AccountCard: React.FC<AccountCardProps> = React.memo(({
               }`}
             >
               {!isSold && !isPending && <ShoppingBag className="w-3.5 h-3.5 shrink-0" />}
-              <span>{isSold ? 'বিক্রি শেষ' : isPending ? 'ডিল চলছে' : 'Buy Now'}</span>
+              <span>{isSold ? 'বিক্রি শেষ' : isPending ? (isBooked ? 'BOOKED' : 'ডিল চলছে') : 'Buy Now'}</span>
             </button>
           </div>
         </div>

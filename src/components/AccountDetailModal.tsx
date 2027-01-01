@@ -74,6 +74,7 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
 
   const isSold = Boolean(account.sold || account.status === 'sold');
   const isPending = account.status === 'pending';
+  const isBooked = Boolean(account.booked && !isSold);
   const pricing = getNewYearPricing(account.price);
 
   // Direct WhatsApp fast order link
@@ -322,9 +323,9 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
                     SOLD OUT
                   </span>
                 ) : isPending ? (
-                  <span className="bg-amber-600 text-white text-xs font-bold px-2 py-0.5 rounded shadow flex items-center gap-1">
+                  <span className="bg-amber-500 text-black text-xs font-bold px-2.5 py-0.5 rounded shadow flex items-center gap-1">
                     <Clock className="w-3 h-3" />
-                    <span>পেন্ডিং ডিল (Pending)</span>
+                    <span>{isBooked ? 'BOOKED' : 'পেন্ডিং ডিল (Pending)'}</span>
                   </span>
                 ) : (
                   <span className="bg-emerald-600 text-white text-xs font-semibold px-2 py-0.5 rounded flex items-center gap-1 shadow">
@@ -463,7 +464,9 @@ export const AccountDetailModal: React.FC<AccountDetailModalProps> = ({
                   {isSold
                     ? 'ইতিমধ্যে বিক্রি হয়ে গেছে'
                     : isPending
-                    ? 'ডিল প্রক্রিয়াধীন (Pending)'
+                    ? isBooked
+                      ? 'BOOKED'
+                      : 'ডিল প্রক্রিয়াধীন (Pending)'
                     : 'এখনই কিনুন (Buy Now)'}
                 </span>
               </button>

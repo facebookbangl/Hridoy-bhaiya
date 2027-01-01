@@ -55,7 +55,9 @@ export const initialAccounts: Account[] = [
     videoUrl: "/assets/aistudio/VID-20261230-WA0029_ded13388.mp4",
     videoType: "direct",
     sold: false,
-    status: "available",
+    status: "pending",
+    booked: true,
+    pinnedTop: true,
     server: "Bangladesh",
     featured: true,
     description: `🔥 বানি MP40 অস্থির কালেকশন Free Fire ID মাত্র ১,৫০০ টাকায়! 🔥

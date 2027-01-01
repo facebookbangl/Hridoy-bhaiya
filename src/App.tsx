@@ -176,6 +176,7 @@ export default function App() {
         let accountsModified = false;
         const soldCodes = new Set(['FF-102', 'FF-106', 'FF-107', 'FF-108', 'FF-109']);
         const priceMigrationApplied = safeGetItem('zp_price_hike_400_500_v1') === 'true';
+        const ff125BookedMigrated = safeGetItem('zp_ff125_booked_top_v1') === 'true';
         const initialByCode = new Map(initialAccounts.map((acc) => [acc.code, acc]));
 
         validAccounts.forEach((acc: any, idx: number) => {
@@ -206,6 +207,13 @@ export default function App() {
               accountsModified = true;
             }
           }
+          if (!ff125BookedMigrated && (acc.code === 'FF-125' || acc.id === 'ff_direct_25')) {
+            acc.sold = false;
+            acc.status = 'pending';
+            acc.booked = true;
+            acc.pinnedTop = true;
+            accountsModified = true;
+          }
           if (soldCodes.has(acc.code) && !acc.sold) {
             acc.sold = true;
             accountsModified = true;
@@ -214,6 +222,9 @@ export default function App() {
 
         if (!priceMigrationApplied) {
           safeSetItem('zp_price_hike_400_500_v1', 'true');
+        }
+        if (!ff125BookedMigrated) {
+          safeSetItem('zp_ff125_booked_top_v1', 'true');
         }
 
         const existingIds = new Set(validAccounts.map((acc: any) => String(acc.id)));
@@ -225,8 +236,11 @@ export default function App() {
 
         let combined = missingInitial.length > 0 ? [...missingInitial, ...validAccounts] : validAccounts;
 
-        // Best accounts should appear at the top (available before pending/sold)
+        // Pinned top accounts (e.g. FF-125 booked) appear first; then available before pending/sold
         combined.sort((a: any, b: any) => {
+          const aPin = Boolean(a.pinnedTop);
+          const bPin = Boolean(b.pinnedTop);
+          if (aPin !== bPin) return aPin ? -1 : 1;
           const aSold = Boolean(a.sold || a.status === 'sold');
           const bSold = Boolean(b.sold || b.status === 'sold');
           if (aSold !== bSold) return aSold ? 1 : -1;
@@ -876,6 +890,9 @@ export default function App() {
       })
       .sort((a, b) => {
         if (!a || !b) return 0;
+        const aPin = Boolean(a.pinnedTop);
+        const bPin = Boolean(b.pinnedTop);
+        if (aPin !== bPin) return aPin ? -1 : 1;
         const aSold = Boolean(a.sold || a.status === 'sold');
         const bSold = Boolean(b.sold || b.status === 'sold');
         if (aSold !== bSold) return aSold ? 1 : -1;
