@@ -176,7 +176,7 @@ export default function App() {
         let accountsModified = false;
         const soldCodes = new Set(['FF-102', 'FF-106', 'FF-107', 'FF-108', 'FF-109']);
         const priceMigrationApplied = safeGetItem('zp_price_hike_400_500_v1') === 'true';
-        const ff125BookedMigrated = safeGetItem('zp_ff125_booked_top_v1') === 'true';
+        const ff125AvailableMigrated = safeGetItem('zp_ff125_available_v1') === 'true';
         const initialByCode = new Map(initialAccounts.map((acc) => [acc.code, acc]));
 
         validAccounts.forEach((acc: any, idx: number) => {
@@ -207,10 +207,10 @@ export default function App() {
               accountsModified = true;
             }
           }
-          if (!ff125BookedMigrated && (acc.code === 'FF-125' || acc.id === 'ff_direct_25')) {
+          if (!ff125AvailableMigrated && (acc.code === 'FF-125' || acc.id === 'ff_direct_25')) {
             acc.sold = false;
-            acc.status = 'pending';
-            acc.booked = true;
+            acc.status = 'available';
+            acc.booked = false;
             acc.pinnedTop = true;
             accountsModified = true;
           }
@@ -223,8 +223,8 @@ export default function App() {
         if (!priceMigrationApplied) {
           safeSetItem('zp_price_hike_400_500_v1', 'true');
         }
-        if (!ff125BookedMigrated) {
-          safeSetItem('zp_ff125_booked_top_v1', 'true');
+        if (!ff125AvailableMigrated) {
+          safeSetItem('zp_ff125_available_v1', 'true');
         }
 
         const existingIds = new Set(validAccounts.map((acc: any) => String(acc.id)));
